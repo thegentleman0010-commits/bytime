@@ -1,0 +1,147 @@
+/* =========================================================
+   byTime — calc.js
+   Pure time math. No DOM, no storage. Every function that
+   depends on the current moment takes `now` as a parameter.
+
+   Settings shape (s):
+   { birthDate:'YYYY-MM-DD', targetAge, islamic:bool,
+     categories:[{id, work, off, islamic?}],          // minutes/day
+     work:{enabled, hoursPerDay, weekdays:[0..6], vacationWeeks, startAge, retireAge} }
+   ========================================================= */
+var Calc = (function () {
+  'use strict';
+  var DAY_MS = 86400000;
+  var YEAR_DAYS = 365.2425;
+  var HOURS_PER_YEAR = 24 * YEAR_DAYS;
+  var MIN_PER_DAY = 1440;
+
+  /* ---------- dates (local time zone, real calendar) ---------- */
+  function parseISO(s) {
+    var p = String(s || '').split('-').map(Number);
+    return new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+  }
+  function isValidISO(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return false;
+    var d = parseISO(s);
+    return !isNaN(d) && toISO(d) === s;
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  /* add whole years, keeping the time of day; 29 Feb → 28 Feb in non-leap years */
+  function addYears(d, n) {
+    var y = d.getFullYear() + n, m = d.getMonth();
+    var last = new Date(y, m + 1, 0).getDate();
+    return new Date(y, m, Math.min(d.getDate(), last), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+  }
+  /* whole calendar days between two local dates (DST-safe) */
+  function dayDiff(a, b) {
+    return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / DAY_MS);
+  }
+  /* share of the local day that has passed, 0..1 */
+  function fracOfDay(d) {
+    return (d.getHours() * 3600000 + d.getMinutes() * 60000 + d.getSeconds() * 1000 + d.getMilliseconds()) / DAY_MS;
+  }
+  /* fractional days between two instants, measured on the local clock (DST-safe) */
+  function daysBetween(a, b) { return dayDiff(a, b) + fracOfDay(b) - fracOfDay(a); }
+
+  /* ---------- settings helpers ---------- */
+  function activeCategories(s) {
+    return s.categories.filter(function (c) { return !(c.islamic && !s.islamic); });
+  }
+  function workMinutes(s) { return s.work && s.work.enabled ? s.work.hoursPerDay * 60 : 0; }
+  /* minutes used per day type; free time never goes below 0 */
+  function dayLoads(s) {
+    var w = 0, o = 0;
+    activeCategories(s).forEach(function (c) { w += c.work; o += c.off; });
+    w += workMinutes(s);
+    return {
+      workday: w, dayoff: o,
+      freeWorkday: Math.max(0, MIN_PER_DAY - w), freeDayoff: Math.max(0, MIN_PER_DAY - o),
+      overWorkday: Math.max(0, w - MIN_PER_DAY), overDayoff: Math.max(0, o - MIN_PER_DAY)
+    };
+  }
+  /* long range: share of days that are workdays inside the working period */
+  function workdayShare(work) {
+    var n = (work.weekdays || []).length;
+    return Math.max(0, Math.min(1, n * (52 - work.vacationWeeks) / YEAR_DAYS));
+  }
+  function targetDate(s) { return addYears(parseISO(s.birthDate), s.targetAge); }
+  function workPeriod(s) {
+    var birth = parseISO(s.birthDate);
+    return { start: addYears(birth, s.work.startAge), end: addYears(birth, s.work.retireAge) };
+  }
+
+  /* ---------- long range (life): split [from, to) into workdays / days off ---------- */
+  function splitLong(s, from, to) {
+    var total = Math.max(0, daysBetween(from, to)), workdays = 0;
+    if (s.work && s.work.enabled && s.work.weekdays.length && total > 0) {
+      var p = workPeriod(s);
+      var a = from > p.start ? from : p.start, b = to < p.end ? to : p.end;
+      if (b > a) workdays = daysBetween(a, b) * workdayShare(s.work);
+    }
+    return { total: total, workdays: workdays, daysOff: total - workdays };
+  }
+  function withUnits(minutes) {
+    var h = minutes / 60;
+    return { minutes: minutes, hours: h, days: minutes / MIN_PER_DAY, years: h / HOURS_PER_YEAR };
+  }
+  /* category totals for a range: Σ minutes(day type) × days of that type */
+  function breakdown(s, from, to) {
+    var span = splitLong(s, from, to), loads = dayLoads(s), rows = [];
+    activeCategories(s).forEach(function (c) {
+      var r = withUnits(c.work * span.workdays + c.off * span.daysOff); r.id = c.id; rows.push(r);
+    });
+    if (s.work && s.work.enabled) { var w = withUnits(workMinutes(s) * span.workdays); w.id = 'work'; rows.push(w); }
+    var free = withUnits(loads.freeWorkday * span.workdays + loads.freeDayoff * span.daysOff);
+    free.hoursPerDay = span.total ? free.hours / span.total : 0;
+    free.shareOfTotal = span.total ? free.minutes / (span.total * MIN_PER_DAY) : 0;
+    return { span: span, rows: rows, free: free, loads: loads };
+  }
+
+  /* ---------- life summary ---------- */
+  function life(s, now) {
+    var birth = parseISO(s.birthDate), target = targetDate(s);
+    var lived = Math.max(0, daysBetween(birth, now));
+    var left = now < target ? daysBetween(now, target) : 0;
+    var total = lived + left;
+    return {
+      birth: birth, target: target,
+      livedDays: lived, leftDays: left, leftYears: left / YEAR_DAYS, livedYears: lived / YEAR_DAYS,
+      livedPct: total ? (lived / total) * 100 : 100,
+      ahead: breakdown(s, now < target ? now : target, target),
+      past: breakdown(s, birth, now)
+    };
+  }
+
+  /* calendar countdown: years · days · hours · minutes · seconds between two instants */
+  function countdown(from, to) {
+    if (!(to > from)) return { y: 0, d: 0, h: 0, m: 0, s: 0 };
+    var y = to.getFullYear() - from.getFullYear(), anchor = addYears(from, y);
+    if (anchor > to) { y--; anchor = addYears(from, y); }
+    var d = dayDiff(anchor, to);
+    var mid = addDays(anchor, d); mid.setHours(anchor.getHours(), anchor.getMinutes(), anchor.getSeconds(), anchor.getMilliseconds());
+    if (mid > to) { d--; mid = addDays(anchor, d); mid.setHours(anchor.getHours(), anchor.getMinutes(), anchor.getSeconds(), anchor.getMilliseconds()); }
+    var ms = Math.max(0, to - mid);
+    var h = Math.floor(ms / 3600000); ms -= h * 3600000;
+    var m = Math.floor(ms / 60000); ms -= m * 60000;
+    return { y: y, d: d, h: h, m: m, s: Math.floor(ms / 1000) };
+  }
+
+  /* how many times a weekday (0 = Sun … 6 = Sat) occurs from today (inclusive) to `to` (exclusive) */
+  function countWeekday(now, to, dow) {
+    var a = startOfDay(now), n = dayDiff(a, to);
+    if (n <= 0) return 0;
+    var first = (dow - a.getDay() + 7) % 7;
+    return first >= n ? 0 : Math.floor((n - 1 - first) / 7) + 1;
+  }
+
+  return {
+    DAY_MS: DAY_MS, YEAR_DAYS: YEAR_DAYS, HOURS_PER_YEAR: HOURS_PER_YEAR, MIN_PER_DAY: MIN_PER_DAY,
+    parseISO: parseISO, isValidISO: isValidISO, toISO: toISO, startOfDay: startOfDay, addDays: addDays, addYears: addYears,
+    dayDiff: dayDiff, daysBetween: daysBetween, fracOfDay: fracOfDay,
+    activeCategories: activeCategories, dayLoads: dayLoads, workdayShare: workdayShare, targetDate: targetDate,
+    splitLong: splitLong, breakdown: breakdown, life: life, countdown: countdown, countWeekday: countWeekday
+  };
+})();

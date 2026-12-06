@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>byTime · tests</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  body{padding:20px 16px 60px}
+  .wrap-t{max-width:920px;margin:0 auto;position:relative;z-index:1}
+  h1{font-family:var(--font-display);font-size:38px;margin-bottom:6px}
+  .sum{font-size:15px;font-weight:800;margin:0 0 18px}
+  .sum.ok{color:var(--accent-ink)} .sum.bad{color:var(--red-ink)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--hairline);vertical-align:top}
+  th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+  td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .st{font-weight:800;white-space:nowrap}
+  .st.pass{color:var(--accent-ink)} .st.fail{color:var(--red-ink)} .st.todo{color:var(--text-3)}
+  .card{margin-bottom:16px;overflow-x:auto}
+  .card h2{font-family:var(--font-display);font-size:24px;margin-bottom:4px}
+  .card p{margin:0 0 10px;color:var(--text-2);font-size:13px}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+<div class="wrap-t">
+  <h1>byTime · tests</h1>
+  <p class="sum" id="sum">Running…</p>
+  <div id="out"></div>
+</div>
+<script src="js/config.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/islamic.js"></script>
+<script src="js/storage.js"></script>
+<script>
+(function () {
+  'use strict';
+  var TOL = 0.1, groups = [], pass = 0, fail = 0, todo = 0;
+  function group(name, note) { var g = { name: name, note: note, rows: [] }; groups.push(g); return g; }
+  function near(g, label, actual, expected, tol) {
+    tol = tol === undefined ? TOL : tol;
+    var ok = Math.abs(actual - expected) <= tol; ok ? pass++ : fail++;
+    g.rows.push({ label: label, expected: String(expected) + (tol ? ' ± ' + tol : ''), actual: round(actual), ok: ok });
+  }
+  function inRange(g, label, actual, lo, hi) {
+    var ok = actual >= lo && actual <= hi; ok ? pass++ : fail++;
+    g.rows.push({ label: label, expected: lo + '–' + hi, actual: round(actual), ok: ok });
+  }
+  function equal(g, label, actual, expected) {
+    var ok = actual === expected; ok ? pass++ : fail++;
+    g.rows.push({ label: label, expected: String(expected), actual: String(actual), ok: ok });
+  }
+  function pending(g, label, expected) { todo++; g.rows.push({ label: label, expected: expected, actual: '—', todo: true }); }
+  function round(v) { return typeof v === 'number' ? Math.round(v * 1000) / 1000 : String(v); }
+
+  /* Section 16 defaults: Islamic layer ON, working weekdays Sun–Thu, 4 vacation weeks, retirement at 60 */
+  function settings(over) {
+    return Object.assign({ birthDate: '2000-01-01', targetAge: 80, islamic: true,
+      categories: JSON.parse(JSON.stringify(DEFAULTS.categories)), work: JSON.parse(JSON.stringify(DEFAULTS.work)) }, over || {});
+  }
+
+  /* ---------- Test A ---------- */
+  (function () {
+    var g = group('Test A — life', 'Born 2000-01-01 · now 2026-12-06 00:00 · target age 80 · defaults from section 6');
+    var now = new Date(2026, 11, 6, 0, 0, 0), s = settings(), L = Calc.life(s, now), A = L.ahead;
+    var y = function (id) { return A.rows.find(function (r) { return r.id === id; }).years; };
+    near(g, 'Remaining days', L.leftDays, 19384);
+    near(g, 'Remaining years', L.leftYears, 53.07);
+    near(g, 'Workday free (min)', A.loads.freeWorkday, 55);
+    near(g, 'Day-off free (min) = 6h 55m', A.loads.freeDayoff, 415);
+    near(g, 'Sleep (years)', y('sleep'), 17.69);
+    near(g, 'Work (years)', y('work'), 7.24);
+    near(g, 'Phone (years)', y('phone'), 7.03);
+    near(g, 'Toilet (years)', y('toilet'), 0.74);
+    near(g, 'Truly free (years)', A.free.years, 9.86);
+    near(g, 'Truly free (h/day average)', A.free.hoursPerDay, 4.46);
+    near(g, 'Fridays left', Calc.countWeekday(now, L.target, 5), 2769, 0);
+    inRange(g, 'Ramadans left', Islamic.ramadansLeft(now, L.target), 54, 55);
+  })();
+
+  /* ---------- Tests B & C (goals) arrive in v0.2 ---------- */
+  (function () {
+    var g = group('Test B — goal until 2027-01-01', 'Arrives with Goals in v0.2');
+    pending(g, '26 days = 20 workdays + 6 days off', '20 + 6');
+    pending(g, 'Truly free = 3,590 min (59h 50m), calendar 624 h', '3590 min');
+    pending(g, '20 min/day → 520 min = 8h 40m = 14.5% of free time', '14.5%');
+    var c = group('Test C — 100 hours by 2027-06-01', 'Arrives with Goals in v0.2');
+    pending(c, '177 days → 34 min/day (rounded up)', '34');
+  })();
+
+  /* ---------- Extra unit checks ---------- */
+  (function () {
+    var g = group('Unit checks', 'Calendar edge cases, settings rules, storage and language');
+    var now = new Date(2026, 11, 6, 0, 0, 0);
+    equal(g, 'Leap day + 1 year → 28 Feb', Calc.toISO(Calc.addYears(Calc.parseISO('2024-02-29'), 1)), '2025-02-28');
+    equal(g, 'Leap day + 4 years → 29 Feb', Calc.toISO(Calc.addYears(Calc.parseISO('2024-02-29'), 4)), '2028-02-29');
+    equal(g, 'Days in 2028 (leap year)', Calc.dayDiff(Calc.parseISO('2028-01-01'), Calc.parseISO('2029-01-01')), 366);
+    near(g, 'Half of today left at 12:00', Calc.daysBetween(new Date(2026, 11, 6, 12), new Date(2026, 11, 7)), 0.5, 0.0001);
+    var cd = Calc.countdown(new Date(2000, 0, 1), now);
+    equal(g, 'Age countdown 2000-01-01 → 2026-12-06', cd.y + 'y ' + cd.d + 'd', '26y 339d');
+    var off = settings({ islamic: false }), Lo = Calc.life(off, now);
+    near(g, 'Islamic layer off → +60 min free on a workday', Lo.ahead.loads.freeWorkday, 115);
+    var noWork = settings({ work: Object.assign({}, DEFAULTS.work, { enabled: false }) }), Ln = Calc.life(noWork, now);
+    equal(g, 'Not working → 0 workdays', Ln.ahead.span.workdays, 0);
+    var heavy = settings(); heavy.categories = heavy.categories.map(function (c) { return c.id === 'sleep' ? Object.assign({}, c, { work: 900 }) : c; });
+    var Lh = Calc.dayLoads(heavy);
+    equal(g, 'Workday over 24 h → free is 0, never negative', Lh.freeWorkday, 0);
+    near(g, '… and the overflow is reported (min): 1805 − 1440', Lh.overWorkday, 365, 0);
+    var n = Store.normalize({ horizon: { targetAge: 400 }, work: { hoursPerDay: -3, weekdays: [9, 1, 1] }, profile: { birthDate: '2000-02-31' } });
+    equal(g, 'Storage clamps target age to 100', n.horizon.targetAge, 100);
+    equal(g, 'Storage rejects impossible dates', n.profile.birthDate, null);
+    equal(g, 'Storage cleans weekdays', JSON.stringify(n.work.weekdays), '[1]');
+    I18n.setLang('ru');
+    equal(g, 'RU plural 21', I18n.unit(21, 'year'), 'год');
+    equal(g, 'RU plural 22', I18n.unit(22, 'year'), 'года');
+    equal(g, 'RU plural 25', I18n.unit(25, 'year'), 'лет');
+    equal(g, 'RU decimal 9.86', I18n.num(9.86, 2, 2) + ' ' + I18n.unit(9.86, 'year'), '9,86 года');
+    I18n.setLang('en');
+    equal(g, 'EN duration 415 min', I18n.dur(415), '6h 55m');
+  })();
+
+  /* ---------- render ---------- */
+  var out = document.getElementById('out');
+  out.innerHTML = groups.map(function (g) {
+    return '<section class="card"><h2>' + g.name + '</h2><p>' + g.note + '</p><table><thead><tr><th>Check</th><th>Expected</th><th>Actual</th><th>Result</th></tr></thead><tbody>' +
+      g.rows.map(function (r) {
+        var st = r.todo ? '<span class="st todo">v0.2</span>' : r.ok ? '<span class="st pass">✓ pass</span>' : '<span class="st fail">✗ fail</span>';
+        return '<tr><td>' + r.label + '</td><td class="num">' + r.expected + '</td><td class="num">' + r.actual + '</td><td>' + st + '</td></tr>';
+      }).join('') + '</tbody></table></section>';
+  }).join('');
+  var sum = document.getElementById('sum');
+  sum.textContent = fail ? (fail + ' failed · ' + pass + ' passed') : ('All ' + pass + ' checks passed' + (todo ? ' · ' + todo + ' arrive in v0.2' : ''));
+  sum.className = 'sum ' + (fail ? 'bad' : 'ok');
+  document.title = (fail ? '✗ ' : '✓ ') + 'byTime · tests';
+  window.TEST_RESULT = { pass: pass, fail: fail, todo: todo };
+})();
+</script>
+</body>
+</html>
