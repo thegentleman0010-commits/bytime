@@ -47,8 +47,45 @@ var Store = (function () {
       prefs: Object.assign({ lang: null }, clone(DEFAULTS.prefs)),
       goals: [],      /* phase 2 */
       checkins: {},   /* phase 2 */
-      meta: { lastExport: 0, backupSnooze: 0, precisePrompt: true }
+      meta: { lastExport: 0, backupSnooze: 0, precisePrompt: true, goalPrompt: true }
     };
+  }
+
+  function cleanDays(list) {
+    return Array.isArray(list) ? list.map(Number).filter(function (x, i, a) { return x >= 0 && x <= 6 && a.indexOf(x) === i; }).sort() : [];
+  }
+  /* goal: deadline (date or "by age X") + EITHER minutes/day OR total hours */
+  function normGoal(g) {
+    var out = {
+      id: String(g.id || uid()), title: String(g.title || '').slice(0, 80), emoji: String(g.emoji || '🎯').slice(0, 8),
+      deadlineType: g.deadlineType === 'age' ? 'age' : 'date',
+      deadline: Calc.isValidISO(g.deadline) ? g.deadline : null,
+      deadlineAge: Math.round(num(g.deadlineAge, 1, 120, 30)),
+      mode: g.mode === 'total' ? 'total' : 'daily',
+      minutesPerDay: Math.round(num(g.minutesPerDay, 1, 1440, 20)),
+      targetHours: Math.round(num(g.targetHours, 0.5, 100000, 100) * 10) / 10,
+      days: ['every', 'workdays', 'custom'].indexOf(g.days) >= 0 ? g.days : 'every',
+      customDays: cleanDays(g.customDays),
+      startDate: Calc.isValidISO(g.startDate) ? g.startDate : Calc.toISO(new Date()),
+      createdAt: Number(g.createdAt) || Date.now(),
+      status: g.status === 'achieved' ? 'achieved' : 'active',
+      achievedAt: Number(g.achievedAt) || 0,
+      order: Number(g.order) || Date.now()
+    };
+    if (out.days === 'custom' && !out.customDays.length) out.days = 'every';
+    return out;
+  }
+  function normCheckins(c, goals) {
+    var out = {}, ids = {};
+    goals.forEach(function (g) { ids[g.id] = true; });
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return out;
+    Object.keys(c).forEach(function (id) {
+      if (!ids[id] || !c[id] || typeof c[id] !== 'object') return;
+      var log = {};
+      Object.keys(c[id]).forEach(function (k) { var m = Math.round(Number(c[id][k])); if (Calc.isValidISO(k) && m > 0) log[k] = Math.min(1440, m); });
+      out[id] = log;
+    });
+    return out;
   }
 
   function normCategory(c) {
@@ -91,10 +128,14 @@ var Store = (function () {
       calm: !!p.calm, islamic: p.islamic === undefined ? true : !!p.islamic,
       watermark: String(p.watermark || '').slice(0, 40)
     };
-    out.goals = Array.isArray(d.goals) ? d.goals : [];
-    out.checkins = d.checkins && typeof d.checkins === 'object' && !Array.isArray(d.checkins) ? d.checkins : {};
+    out.goals = (Array.isArray(d.goals) ? d.goals : []).filter(function (g) { return g && typeof g === 'object'; }).map(normGoal)
+      .filter(function (g) { return g.title && (g.deadlineType === 'age' || g.deadline); });
+    out.checkins = normCheckins(d.checkins, out.goals);
     var m = d.meta || {};
-    out.meta = { lastExport: Number(m.lastExport) || 0, backupSnooze: Number(m.backupSnooze) || 0, precisePrompt: m.precisePrompt === undefined ? true : !!m.precisePrompt };
+    out.meta = {
+      lastExport: Number(m.lastExport) || 0, backupSnooze: Number(m.backupSnooze) || 0,
+      precisePrompt: m.precisePrompt === undefined ? true : !!m.precisePrompt, goalPrompt: m.goalPrompt === undefined ? true : !!m.goalPrompt
+    };
     return out;
   }
 
@@ -149,6 +190,6 @@ var Store = (function () {
 
   return {
     useAdapter: useAdapter, onError: onError, defaults: defaults, normalize: normalize, migrate: migrate,
-    load: load, save: save, flush: flush, clearAll: clearAll, exportFile: exportFile, parseBackup: parseBackup, persist: persist, uid: uid
+    load: load, save: save, flush: flush, clearAll: clearAll, exportFile: exportFile, parseBackup: parseBackup, persist: persist, uid: uid, normGoal: normGoal
   };
 })();

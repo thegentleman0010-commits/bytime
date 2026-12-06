@@ -78,7 +78,40 @@ var I18n = (function () {
       'u.year.one': 'year', 'u.year.other': 'years', 'u.day.one': 'day', 'u.day.other': 'days',
       'u.hour.one': 'hour', 'u.hour.other': 'hours', 'u.min.one': 'minute', 'u.min.other': 'minutes',
       'u.sec.one': 'second', 'u.sec.other': 'seconds',
-      'short.h': 'h', 'short.m': 'm'
+      'short.h': 'h', 'short.m': 'm',
+      'u.week.one': 'week', 'u.week.other': 'weeks', 'u.goal.one': 'active goal', 'u.goal.other': 'active goals',
+
+      'nav.weeks': 'Weeks', 'nav.goals': 'Goals',
+      'weeks.title': 'Life in weeks', 'weeks.note': '52 squares per row, one row per year of your life.',
+      'weeks.lived': 'Lived', 'weeks.now': 'This week', 'weeks.ahead': 'Ahead', 'weeks.goal': 'Goal deadline',
+      'weeks.sumLived': '{n} {w} lived', 'weeks.sumLeft': '{n} {w} left until {age}',
+      'weeks.hint': 'Tap or hover over any week', 'weeks.info': 'Age {age} · week {w} of 52',
+      'weeks.st.lived': 'lived', 'weeks.st.now': 'you are here', 'weeks.st.ahead': 'ahead', 'weeks.deadline': 'Deadline: {t}',
+
+      'goals.title': 'Goals', 'goals.new': 'New goal', 'goals.summary': '{n} {goals} · {m} a day planned',
+      'goals.emptyT': 'Give your time a direction', 'goals.emptyX': 'Add a goal and see how much REAL free time you have until its deadline.',
+      'goal.by': 'by {date}', 'goal.byAge': 'by age {age} · {date}', 'goal.left': '{n} left',
+      'goal.headline': 'Calendar: {days} ({hours} h) → really free: ≈ {free}',
+      'goal.invest': 'You’ll invest', 'goal.ofFree': 'of your free time', 'goal.freeAfter': 'Free left after',
+      'goal.planDaily': '{m} a day · {days}', 'goal.planTotal': '{h} in total → {m} a day', 'goal.every': 'every day', 'goal.workdays': 'workdays',
+      'goal.missed': 'Missed {n} planned days → now {m} a day to still hit the target',
+      'goal.ahead': 'Ahead of plan — {m} a day is enough now',
+      'goal.markDone': 'Done today', 'goal.doneToday': 'Done today ✓', 'goal.restDay': 'Not planned today', 'goal.min': 'min', 'goal.actual': 'Minutes today',
+      'goal.streak': 'Streak', 'goal.best': 'Best', 'goal.investedOf': 'Invested {a} of {p}', 'goal.investedOnly': 'Invested {a}',
+      'goal.passed': 'Deadline reached · invested {a}', 'goal.heat': 'Last {n} weeks',
+      'goal.edit': 'Edit', 'goal.achieve': 'Achieved', 'goal.delete': 'Delete', 'goal.restore': 'Back to active',
+      'goal.archive': 'Achieved · {n}', 'goal.achievedOn': 'achieved {d}',
+      'goal.delTitle': 'Delete this goal?', 'goal.delText': 'The goal and its check-ins will be removed. You can undo right after.',
+
+      'gf.titleNew': 'New goal', 'gf.titleEdit': 'Edit goal', 'gf.name': 'Goal', 'gf.namePh': 'e.g. Learn the basics of Arabic', 'gf.emoji': 'Emoji',
+      'gf.deadline': 'Deadline', 'gf.byDate': 'Date', 'gf.byAge': 'By age', 'gf.age': 'Age',
+      'gf.how': 'Plan', 'gf.daily': 'Minutes a day', 'gf.total': 'Total hours', 'gf.perDay': 'Minutes per day', 'gf.hours': 'Target hours',
+      'gf.days': 'Which days', 'gf.every': 'Every day', 'gf.workdays': 'Workdays', 'gf.custom': 'Custom',
+      'gf.save': 'Save', 'gf.add': 'Add goal', 'gf.preview': 'Until the deadline',
+      'gf.errName': 'Name your goal.', 'gf.errDeadline': 'Pick a deadline in the future.', 'gf.errDays': 'Pick at least one day.', 'gf.errHours': 'Enter the target hours.',
+
+      'onb.goal.title': 'Add your first goal', 'onb.goal.text': 'See how much REAL free time you have until its deadline.', 'onb.goal.add': 'Add goal',
+      'toast.goalSaved': 'Goal saved', 'toast.goalDeleted': 'Goal deleted', 'toast.goalAchieved': 'Goal achieved — well done!', 'toast.checkin': 'Checked in ✓'
     },
     ru: {
       'app.tagline': 'Клянусь временем',
@@ -153,7 +186,41 @@ var I18n = (function () {
       'u.hour.one': 'час', 'u.hour.few': 'часа', 'u.hour.many': 'часов', 'u.hour.other': 'часа',
       'u.min.one': 'минута', 'u.min.few': 'минуты', 'u.min.many': 'минут', 'u.min.other': 'минуты',
       'u.sec.one': 'секунда', 'u.sec.few': 'секунды', 'u.sec.many': 'секунд', 'u.sec.other': 'секунды',
-      'short.h': 'ч', 'short.m': 'мин'
+      'short.h': 'ч', 'short.m': 'мин',
+      'u.week.one': 'неделя', 'u.week.few': 'недели', 'u.week.many': 'недель', 'u.week.other': 'недели',
+      'u.goal.one': 'активная цель', 'u.goal.few': 'активные цели', 'u.goal.many': 'активных целей', 'u.goal.other': 'активные цели',
+
+      'nav.weeks': 'Недели', 'nav.goals': 'Цели',
+      'weeks.title': 'Жизнь в неделях', 'weeks.note': '52 клетки в ряду, один ряд — один год жизни.',
+      'weeks.lived': 'Прожито', 'weeks.now': 'Эта неделя', 'weeks.ahead': 'Впереди', 'weeks.goal': 'Срок цели',
+      'weeks.sumLived': '{n} {w} прожито', 'weeks.sumLeft': '{n} {w} впереди до {age}',
+      'weeks.hint': 'Нажми на любую неделю', 'weeks.info': 'Возраст {age} · неделя {w} из 52',
+      'weeks.st.lived': 'прожита', 'weeks.st.now': 'ты здесь', 'weeks.st.ahead': 'впереди', 'weeks.deadline': 'Срок: {t}',
+
+      'goals.title': 'Цели', 'goals.new': 'Новая цель', 'goals.summary': '{n} {goals} · {m} в день по плану',
+      'goals.emptyT': 'Дай своему времени направление', 'goals.emptyX': 'Добавь цель — и увидишь, сколько РЕАЛЬНО свободного времени есть до срока.',
+      'goal.by': 'до {date}', 'goal.byAge': 'к {age} годам · {date}', 'goal.left': 'осталось {n}',
+      'goal.headline': 'Календарно: {days} ({hours} ч) → реально свободно: ≈ {free}',
+      'goal.invest': 'Вложишь', 'goal.ofFree': 'свободного времени', 'goal.freeAfter': 'Останется свободным',
+      'goal.planDaily': '{m} в день · {days}', 'goal.planTotal': '{h} всего → {m} в день', 'goal.every': 'каждый день', 'goal.workdays': 'рабочие дни',
+      'goal.missed': 'Пропущено дней по плану: {n} → теперь {m} в день, чтобы успеть',
+      'goal.ahead': 'Ты впереди плана — сейчас хватит {m} в день',
+      'goal.markDone': 'Сделал сегодня', 'goal.doneToday': 'Сделано сегодня ✓', 'goal.restDay': 'Сегодня не по плану', 'goal.min': 'мин', 'goal.actual': 'Минут сегодня',
+      'goal.streak': 'Серия', 'goal.best': 'Лучшая', 'goal.investedOf': 'Вложено {a} из {p}', 'goal.investedOnly': 'Вложено {a}',
+      'goal.passed': 'Срок вышел · вложено {a}', 'goal.heat': 'Последние {n} нед.',
+      'goal.edit': 'Изменить', 'goal.achieve': 'Достигнута', 'goal.delete': 'Удалить', 'goal.restore': 'Вернуть в активные',
+      'goal.archive': 'Достигнутые · {n}', 'goal.achievedOn': 'достигнута {d}',
+      'goal.delTitle': 'Удалить цель?', 'goal.delText': 'Цель и её отметки будут удалены. Сразу после можно вернуть.',
+
+      'gf.titleNew': 'Новая цель', 'gf.titleEdit': 'Изменить цель', 'gf.name': 'Цель', 'gf.namePh': 'например, выучить основы арабского', 'gf.emoji': 'Эмодзи',
+      'gf.deadline': 'Срок', 'gf.byDate': 'Дата', 'gf.byAge': 'К возрасту', 'gf.age': 'Возраст',
+      'gf.how': 'План', 'gf.daily': 'Минуты в день', 'gf.total': 'Всего часов', 'gf.perDay': 'Минут в день', 'gf.hours': 'Цель в часах',
+      'gf.days': 'В какие дни', 'gf.every': 'Каждый день', 'gf.workdays': 'Рабочие', 'gf.custom': 'Свои',
+      'gf.save': 'Сохранить', 'gf.add': 'Добавить цель', 'gf.preview': 'До срока',
+      'gf.errName': 'Назови цель.', 'gf.errDeadline': 'Выбери срок в будущем.', 'gf.errDays': 'Выбери хотя бы один день.', 'gf.errHours': 'Укажи цель в часах.',
+
+      'onb.goal.title': 'Добавь первую цель', 'onb.goal.text': 'Узнай, сколько реально свободного времени у тебя до срока.', 'onb.goal.add': 'Добавить цель',
+      'toast.goalSaved': 'Цель сохранена', 'toast.goalDeleted': 'Цель удалена', 'toast.goalAchieved': 'Цель достигнута — отлично!', 'toast.checkin': 'Отмечено ✓'
     }
   };
 

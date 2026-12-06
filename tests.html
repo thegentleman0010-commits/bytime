@@ -80,14 +80,49 @@
     inRange(g, 'Ramadans left', Islamic.ramadansLeft(now, L.target), 54, 55);
   })();
 
-  /* ---------- Tests B & C (goals) arrive in v0.2 ---------- */
+  /* ---------- Test B — goal ---------- */
   (function () {
-    var g = group('Test B — goal until 2027-01-01', 'Arrives with Goals in v0.2');
-    pending(g, '26 days = 20 workdays + 6 days off', '20 + 6');
-    pending(g, 'Truly free = 3,590 min (59h 50m), calendar 624 h', '3590 min');
-    pending(g, '20 min/day → 520 min = 8h 40m = 14.5% of free time', '14.5%');
-    var c = group('Test C — 100 hours by 2027-06-01', 'Arrives with Goals in v0.2');
-    pending(c, '177 days → 34 min/day (rounded up)', '34');
+    var g = group('Test B — goal until 2027-01-01', 'Now 2026-12-06 00:00 (Sunday) · 20 min a day, every day · real weekdays Sun–Thu, no vacation');
+    var now = new Date(2026, 11, 6, 0, 0, 0), s = settings();
+    var goal = { deadlineType: 'date', deadline: '2027-01-01', mode: 'daily', minutesPerDay: 20, days: 'every', startDate: '2026-12-06' };
+    var P = Calc.goalPlan(goal, s, now, {}), R = P.range;
+    near(g, 'Calendar days', R.days, 26);
+    near(g, 'Workdays', R.workdays, 20);
+    near(g, 'Days off', R.daysOff, 6);
+    near(g, 'Calendar hours', R.calendarHours, 624);
+    near(g, 'Truly free (min) = 59h 50m', R.freeMinutes, 3590);
+    near(g, 'Invest 20 min × 26 days (min) = 8h 40m', P.invest, 520);
+    near(g, 'Share of free time (%)', P.shareOfFree * 100, 14.5);
+  })();
+
+  /* ---------- Test C — total hours ---------- */
+  (function () {
+    var g = group('Test C — 100 hours by 2027-06-01', 'Now 2026-12-06 00:00 · every day · minutes per day rounded up');
+    var now = new Date(2026, 11, 6, 0, 0, 0), s = settings();
+    var goal = { deadlineType: 'date', deadline: '2027-06-01', mode: 'total', targetHours: 100, days: 'every', startDate: '2026-12-06' };
+    var P = Calc.goalPlan(goal, s, now, {});
+    near(g, 'Days until the deadline', P.plannedDays, 177, 0);
+    near(g, 'Minutes per day needed', P.needed, 34, 0);
+  })();
+
+  /* ---------- Goal behaviour ---------- */
+  (function () {
+    var g = group('Goal checks', 'Missed days, check-ins, streaks, partial today, deadline by age');
+    var s = settings(), goal = { deadlineType: 'date', deadline: '2027-06-01', mode: 'total', targetHours: 100, days: 'every', startDate: '2026-12-01' };
+    var now = new Date(2026, 11, 6, 0, 0, 0);
+    var P = Calc.goalPlan(goal, s, now, {});
+    near(g, 'Started 5 days ago, nothing done → 5 missed days', P.missed, 5, 0);
+    var log = { '2026-12-03': 60, '2026-12-04': 40, '2026-12-05': 30, '2026-12-06': 35 };
+    var Q = Calc.goalPlan(goal, s, now, log);
+    near(g, 'Invested so far (min)', Q.invested, 165, 0);
+    near(g, 'Done today → remaining days exclude today', Q.remainingDays, 176, 0);
+    near(g, 'Needed per day after progress: ⌈5835 / 176⌉', Q.needed, 34, 0);
+    near(g, 'Current streak (3rd → 6th)', Q.streak.current, 4, 0);
+    var noon = new Date(2026, 11, 6, 12, 0, 0), R = Calc.shortRange(s, noon, new Date(2026, 11, 8));
+    near(g, 'Today at 12:00 counts as half a day', R.days, 1.5, 0.0001);
+    var byAge = { deadlineType: 'age', deadlineAge: 30, mode: 'daily', minutesPerDay: 10, days: 'workdays', startDate: '2026-12-06' };
+    equal(g, 'Deadline "by age 30" for 2000-01-01', Calc.toISO(Calc.goalDeadline(byAge, s)), '2030-01-01');
+    equal(g, 'Workdays goal uses Sun–Thu', JSON.stringify(Calc.goalDows(byAge, s)), '[0,1,2,3,4]');
   })();
 
   /* ---------- Extra unit checks ---------- */

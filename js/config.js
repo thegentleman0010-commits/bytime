@@ -5,7 +5,7 @@
    ========================================================= */
 var APP = {
   NAME: 'byTime',
-  VERSION: '0.1.0',
+  VERSION: '0.2.0',
   STORAGE_KEY: 'bytime.data',
   SCHEMA_VERSION: 1
 };

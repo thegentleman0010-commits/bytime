@@ -39,7 +39,12 @@ var UI = (function () {
     alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5h.01"/>',
     shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.4-8 9-4.6-.6-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     right: '<path d="M9 18l6-6-6-6"/>',
-    sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'
+    sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    weeks: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M7.5 13h.01M12 13h.01M16.5 13h.01M7.5 17h.01M12 17h.01M16.5 17h.01"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+    edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.8 1.2 2.8 2.5 3-.5-2.5-.6-5 0-8z"/>'
   };
   function ic(name, cls) { return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>'; }
 
@@ -91,7 +96,7 @@ var UI = (function () {
   /* =========================================================
      3. CHROME — header, nav, footer
      ========================================================= */
-  var ROUTES = [{ id: 'life', icon: 'hourglass' }, { id: 'settings', icon: 'settings' }];
+  var ROUTES = [{ id: 'life', icon: 'hourglass' }, { id: 'weeks', icon: 'weeks' }, { id: 'goals', icon: 'target' }, { id: 'settings', icon: 'settings' }];
   function langSwitch() {
     var l = I18n.lang;
     return '<div class="langs" role="group" aria-label="' + esc(t('lang.label')) + '"><button data-act="lang" data-v="ru" aria-pressed="' + (l === 'ru') + '">RU</button><button data-act="lang" data-v="en" aria-pressed="' + (l === 'en') + '">EN</button></div>';
@@ -288,6 +293,8 @@ var UI = (function () {
     var top = backupBanner() + (data.meta.precisePrompt ?
       '<div class="banner">' + ic('sliders') + '<div class="grow"><b>' + esc(t('onb.precise.title')) + '</b><br><span class="muted">' + esc(t('onb.precise.text')) + '</span></div>' +
       '<button class="btn sm primary" data-act="precise-adjust">' + esc(t('onb.adjust')) + '</button><button class="btn sm ghost" data-act="precise-later">' + esc(t('onb.later')) + '</button></div>' : '') +
+      (!data.meta.precisePrompt && data.meta.goalPrompt && !data.goals.length ? '<div class="banner">' + ic('target') + '<div class="grow"><b>' + esc(t('onb.goal.title')) + '</b><br><span class="muted">' + esc(t('onb.goal.text')) + '</span></div>' +
+      '<button class="btn sm primary" data-act="goal-new">' + esc(t('onb.goal.add')) + '</button><button class="btn sm ghost" data-act="goal-later">' + esc(t('onb.later')) + '</button></div>' : '') +
       (L.leftDays <= 0 ? '<div class="banner">' + ic('hourglass') + '<div class="grow">' + esc(t('life.over')) + '</div></div>' : '') + overflowWarn(A.loads);
     var hero = '<section class="card hero hov span-2"><div class="eyebrow">' + esc(t('free.title')) + '</div>' +
       '<div class="hero-num"><b data-count="free" data-to="' + A.free.years.toFixed(4) + '" data-dec="2">' + I18n.num(numCache.free || 0, 2, 2) + '</b><span>' + esc(I18n.unit(A.free.years, 'year')) + '</span></div>' +
@@ -303,6 +310,241 @@ var UI = (function () {
       '<div class="horizon-line">' + esc(t('life.horizon', { age: target })) + ' · ' + esc(data.prefs.islamic ? t('horizon.islamic') : t('horizon.note')) +
       ' <a class="btn sm ghost" href="#/settings">' + esc(t('life.change')) + ic('right', 'sm') + '</a></div></section>';
     return top + '<div class="grid dash stagger">' + hero + counter + progress + breakdownCard(L) + '</div>';
+  }
+
+  /* =========================================================
+     6b. GOALS
+     ========================================================= */
+  var pendingMins = {};     /* minutes typed before tapping "Done today" */
+  function bigDur(min) { return min >= 6000 ? I18n.num(Math.round(min / 60)) + (I18n.lang === 'ru' ? ' ' : ' ') + t('short.h') : I18n.dur(min); }
+  function daysText(n) { var r = Math.abs(n - Math.round(n)) < 0.05 ? Math.round(n) : Math.round(n * 10) / 10; return I18n.num(r, 1) + ' ' + I18n.unit(r, 'day'); }
+  function goalLog(id) { return data.checkins[id] || (data.checkins[id] = {}); }
+  function deadlineText(g, P) {
+    var dl = I18n.date(P.end);
+    return g.deadlineType === 'age' ? t('goal.byAge', { age: g.deadlineAge, date: dl }) : t('goal.by', { date: dl });
+  }
+  function daysLabel(g) {
+    if (g.days === 'every') return t('goal.every');
+    if (g.days === 'workdays') return t('goal.workdays');
+    return [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return g.customDays.indexOf(d) >= 0; }).map(function (d) { return I18n.weekdayName(d); }).join(' · ');
+  }
+  function todayDefault(g, P) { return g.mode === 'total' ? Math.max(1, P.needed || 1) : g.minutesPerDay; }
+  function heatmap(g, P, now) {
+    var log = data.checkins[g.id] || {}, weeks = 12, step = 13, cell = 11;
+    var today = Calc.startOfDay(now), ws = (today.getDay() + 6) % 7;      /* rows Monday → Sunday */
+    var first = Calc.addDays(today, -ws - (weeks - 1) * 7), out = '';
+    for (var i = 0; i < weeks * 7; i++) {
+      var d = Calc.addDays(first, i), iso = Calc.toISO(d), col = Math.floor(i / 7), row = i % 7;
+      if (d > today) continue;
+      var planned = P.dows.indexOf(d.getDay()) >= 0, m = log[iso] || 0, before = iso < g.startDate, cls, op = 1;
+      if (before) cls = 'hm-pre';
+      else if (m > 0) { cls = 'hm-done'; op = Math.max(0.35, Math.min(1, m / Math.max(1, P.perDay || m))); }
+      else if (planned && d < today) cls = 'hm-miss';
+      else cls = 'hm-rest';
+      out += '<rect class="' + cls + '" x="' + col * step + '" y="' + row * step + '" width="' + cell + '" height="' + cell + '" rx="3"' + (cls === 'hm-done' ? ' style="opacity:' + op.toFixed(2) + '"' : '') +
+        '><title>' + esc(I18n.date(d, { day: 'numeric', month: 'short' }) + (m ? ' · ' + I18n.dur(m) : '')) + '</title></rect>';
+    }
+    return '<svg class="heat" viewBox="0 0 ' + (weeks * step - 2) + ' ' + (7 * step - 2) + '" role="img" aria-label="' + esc(t('goal.heat', { n: weeks })) + '">' + out + '</svg>';
+  }
+  function goalCard(g, now, s) {
+    var log = goalLog(g.id), P = Calc.goalPlan(g, s, now, log), R = P.range;
+    var todayISO = Calc.toISO(now), todayMin = log[todayISO] || pendingMins[g.id] || todayDefault(g, P);
+    var plannedToday = P.dows.indexOf(now.getDay()) >= 0;
+    var targetMin = g.mode === 'total' ? P.targetMinutes : P.targetMinutes;
+    var pct = targetMin ? Math.min(100, P.invested / targetMin * 100) : 0;
+    var plan = g.mode === 'total'
+      ? t('goal.planTotal', { h: bigDur(g.targetHours * 60), m: I18n.dur(P.needed) })
+      : t('goal.planDaily', { m: I18n.dur(g.minutesPerDay), days: daysLabel(g) });
+    var behind = g.mode === 'daily' && P.missed > 0 && P.needed > g.minutesPerDay;
+    var ahead = g.mode === 'daily' && P.invested > P.plannedToDate && P.needed < g.minutesPerDay;
+    var note = P.passed ? '<div class="banner" style="margin:12px 0 0">' + ic('hourglass') + '<div class="grow">' + esc(t('goal.passed', { a: bigDur(P.invested) })) + '</div></div>'
+      : behind ? '<div class="warn">' + ic('alert', 'sm') + '<span>' + esc(t('goal.missed', { n: P.missed, m: I18n.dur(P.needed) })) + '</span></div>'
+      : ahead ? '<p class="goal-ok">' + esc(t('goal.ahead', { m: I18n.dur(P.needed) })) + '</p>' : '';
+    var checkin = P.passed ? '' : '<div class="checkin">' +
+      '<button class="btn ' + (P.doneToday ? 'done' : 'primary') + '" data-act="checkin" data-id="' + esc(g.id) + '" aria-pressed="' + P.doneToday + '">' + esc(P.doneToday ? t('goal.doneToday') : t('goal.markDone')) + '</button>' +
+      '<label class="mins"><input class="input" type="number" inputmode="numeric" min="1" max="1440" value="' + todayMin + '" data-set="checkin-min" data-id="' + esc(g.id) + '" data-fk="ck:' + esc(g.id) + '" aria-label="' + esc(t('goal.actual')) + '"><span>' + esc(t('goal.min')) + '</span></label>' +
+      (plannedToday ? '' : '<span class="faint rest">' + esc(t('goal.restDay')) + '</span>') + '</div>';
+    return '<section class="card goal hov" data-goal="' + esc(g.id) + '">' +
+      '<div class="goal-top"><span class="goal-em" aria-hidden="true">' + esc(g.emoji) + '</span><div class="grow"><h3>' + esc(g.title) + '</h3>' +
+      '<div class="goal-dl">' + esc(deadlineText(g, P)) + (P.passed ? '' : ' · ' + esc(t('goal.left', { n: daysText(R.days) }))) + '</div></div>' +
+      '<button class="icon-btn" data-act="goal-edit" data-id="' + esc(g.id) + '" aria-label="' + esc(t('goal.edit')) + '">' + ic('edit') + '</button></div>' +
+      (P.passed ? '' : '<p class="goal-head">' + esc(t('goal.headline', { days: daysText(R.days), hours: I18n.num(R.calendarHours), free: bigDur(R.freeMinutes) })) + '</p>' +
+        '<div class="goal-stats"><div><b>' + esc(bigDur(P.invest)) + '</b><small>' + esc(t('goal.invest')) + '</small></div>' +
+        '<div><b>' + I18n.num(P.shareOfFree * 100, 1, 1) + '%</b><small>' + esc(t('goal.ofFree')) + '</small></div>' +
+        '<div><b>' + esc(bigDur(P.freeAfter)) + '</b><small>' + esc(t('goal.freeAfter')) + '</small></div></div>') +
+      '<div class="goal-plan">' + ic('target', 'sm') + '<span>' + esc(plan) + '</span></div>' + note + checkin +
+      '<div class="goal-progress"><div class="progress thin"><i style="--p:' + pStart('g:' + g.id) + '" data-p="' + (pct / 100).toFixed(4) + '" data-pk="g:' + esc(g.id) + '"></i></div>' +
+      '<div class="goal-meta"><span>' + esc(targetMin ? t('goal.investedOf', { a: bigDur(P.invested), p: bigDur(targetMin) }) : t('goal.investedOnly', { a: bigDur(P.invested) })) + '</span>' +
+      '<span class="streak">' + ic('flame', 'sm') + esc(t('goal.streak')) + ' <b>' + P.streak.current + '</b> · ' + esc(t('goal.best')) + ' ' + P.streak.best + '</span></div></div>' +
+      '<div class="goal-heat">' + heatmap(g, P, now) + '<span class="faint">' + esc(t('goal.heat', { n: 12 })) + '</span></div>' +
+      '<div class="goal-actions"><button class="btn sm ghost" data-act="goal-achieve" data-id="' + esc(g.id) + '">' + ic('check', 'sm') + esc(t('goal.achieve')) + '</button>' +
+      '<button class="btn sm ghost danger-text" data-act="goal-delete" data-id="' + esc(g.id) + '">' + ic('trash', 'sm') + esc(t('goal.delete')) + '</button></div></section>';
+  }
+  function viewGoals() {
+    if (!data.profile.birthDate) return viewLife();
+    var now = new Date(), s = calcSettings();
+    var active = data.goals.filter(function (g) { return g.status === 'active'; });
+    var plans = active.map(function (g) { return { g: g, end: Calc.goalDeadline(g, s), P: Calc.goalPlan(g, s, now, data.checkins[g.id] || {}) }; })
+      .sort(function (a, b) { return a.end - b.end; });
+    var perDay = plans.filter(function (x) { return !x.P.passed; }).reduce(function (sum, x) { return sum + (x.g.mode === 'total' ? x.P.needed : x.g.minutesPerDay); }, 0);
+    var achieved = data.goals.filter(function (g) { return g.status === 'achieved'; }).sort(function (a, b) { return b.achievedAt - a.achievedAt; });
+    var head = '<div class="page-head"><div><h1 class="section-title">' + esc(t('goals.title')) + '</h1>' +
+      (active.length ? '<p class="note" style="margin:2px 0 0">' + esc(t('goals.summary', { n: active.length, goals: I18n.unit(active.length, 'goal'), m: I18n.dur(perDay) })) + '</p>' : '') +
+      '</div><button class="btn primary" data-act="goal-new">' + ic('plus', 'sm') + esc(t('goals.new')) + '</button></div>';
+    var list = plans.length ? '<div class="grid goals stagger">' + plans.map(function (x) { return goalCard(x.g, now, s); }).join('') + '</div>'
+      : '<section class="card hero"><div class="eyebrow">' + esc(t('goals.title')) + '</div><h2 class="display" style="font-size:30px;margin:8px 0 6px">' + esc(t('goals.emptyT')) + '</h2>' +
+        '<p class="muted" style="margin:0 0 14px">' + esc(t('goals.emptyX')) + '</p><button class="btn primary" data-act="goal-new">' + ic('plus', 'sm') + esc(t('gf.add')) + '</button></section>';
+    var arch = achieved.length ? '<details class="card archive"><summary>' + esc(t('goal.archive', { n: achieved.length })) + '</summary>' + achieved.map(function (g) {
+      var inv = Calc.sumLog(data.checkins[g.id] || {});
+      return '<div class="arch-row"><span class="goal-em sm" aria-hidden="true">' + esc(g.emoji) + '</span><div class="grow"><b>' + esc(g.title) + '</b><small>' +
+        esc(t('goal.achievedOn', { d: I18n.date(new Date(g.achievedAt || g.createdAt)) }) + ' · ' + t('goal.investedOnly', { a: bigDur(inv) })) + '</small></div>' +
+        '<button class="btn sm ghost" data-act="goal-restore" data-id="' + esc(g.id) + '">' + esc(t('goal.restore')) + '</button>' +
+        '<button class="icon-btn" data-act="goal-delete" data-id="' + esc(g.id) + '" aria-label="' + esc(t('goal.delete')) + '">' + ic('trash', 'sm') + '</button></div>';
+    }).join('') + '</details>' : '';
+    return head + list + arch;
+  }
+
+  /* ---------- goal form (add / edit) with a live preview ---------- */
+  function draftFromForm(f, base) {
+    var d = Object.assign({}, base);
+    d.title = f.querySelector('#gfName').value.trim();
+    d.emoji = (f.querySelector('#gfEmoji').value || '🎯').trim() || '🎯';
+    d.deadlineType = f.getAttribute('data-dt');
+    d.deadline = f.querySelector('#gfDate').value || null;
+    d.deadlineAge = Number(f.querySelector('#gfAge').value);
+    d.mode = f.getAttribute('data-mode');
+    d.minutesPerDay = Number(f.querySelector('#gfPerDay').value);
+    d.targetHours = Number(String(f.querySelector('#gfHours').value).replace(',', '.'));
+    d.days = f.getAttribute('data-days');
+    d.customDays = $$('[data-gday][aria-pressed="true"]', f).map(function (b) { return Number(b.getAttribute('data-gday')); }).sort();
+    return d;
+  }
+  function draftError(d, s, now) {
+    if (!d.title) return t('gf.errName');
+    if (d.deadlineType === 'date' && !Calc.isValidISO(d.deadline)) return t('gf.errDeadline');
+    if (Calc.goalDeadline(d, s) <= now) return t('gf.errDeadline');
+    if (d.days === 'custom' && !d.customDays.length) return t('gf.errDays');
+    if (d.mode === 'total' && !(d.targetHours > 0)) return t('gf.errHours');
+    return '';
+  }
+  function goalPreview(d, s, now) {
+    if (d.deadlineType === 'date' && !Calc.isValidISO(d.deadline)) return '';
+    if (Calc.goalDeadline(d, s) <= now) return '';
+    var P = Calc.goalPlan(Object.assign({}, d, { days: d.days === 'custom' && !d.customDays.length ? 'every' : d.days, startDate: Calc.toISO(now) }), s, now, {}), R = P.range;
+    return '<div class="lbl" style="margin-bottom:6px">' + esc(t('gf.preview')) + '</div><p class="goal-head" style="margin:0 0 10px">' +
+      esc(t('goal.headline', { days: daysText(R.days), hours: I18n.num(R.calendarHours), free: bigDur(R.freeMinutes) })) + '</p>' +
+      '<div class="goal-stats"><div><b>' + esc(bigDur(P.invest)) + '</b><small>' + esc(t('goal.invest')) + '</small></div><div><b>' + I18n.num(P.shareOfFree * 100, 1, 1) + '%</b><small>' + esc(t('goal.ofFree')) + '</small></div>' +
+      '<div><b>' + esc(I18n.dur(P.needed)) + '</b><small>' + esc(t('gf.perDay')) + '</small></div></div>';
+  }
+  function openGoalForm(id) {
+    var src = id ? data.goals.find(function (g) { return g.id === id; }) : null;
+    var now = new Date(), s = calcSettings(), today = Calc.startOfDay(now);
+    var base = src ? JSON.parse(JSON.stringify(src)) : Store.normGoal({ title: '', emoji: '🎯', deadlineType: 'date', deadline: Calc.toISO(Calc.addDays(today, 30)), mode: 'daily', minutesPerDay: 20, targetHours: 100, days: 'every', customDays: [], startDate: Calc.toISO(today) });
+    var ageNow = Calc.countdown(Calc.parseISO(s.birthDate), now).y;
+    var minutes = [5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120, 150, 180, 240];
+    if (minutes.indexOf(base.minutesPerDay) < 0) { minutes.push(base.minutesPerDay); minutes.sort(function (a, b) { return a - b; }); }
+    var segBtn = function (attr, v, cur, label) { return '<button type="button" data-' + attr + '="' + v + '" aria-pressed="' + (v === cur) + '">' + esc(label) + '</button>'; };
+    var html = '<h2>' + esc(src ? t('gf.titleEdit') : t('gf.titleNew')) + '</h2>' +
+      '<form id="goalForm" novalidate data-dt="' + base.deadlineType + '" data-mode="' + base.mode + '" data-days="' + base.days + '">' +
+      '<div class="cat-form" style="margin:0 0 14px;background:transparent;border:0;padding:0"><div class="two"><div class="field" style="margin:0"><label for="gfEmoji">' + esc(t('gf.emoji')) + '</label><input class="input" id="gfEmoji" maxlength="8" value="' + esc(base.emoji) + '" style="text-align:center;font-size:20px"></div>' +
+      '<div class="field" style="margin:0"><label for="gfName">' + esc(t('gf.name')) + '</label><input class="input" id="gfName" maxlength="80" value="' + esc(base.title) + '" placeholder="' + esc(t('gf.namePh')) + '" autocomplete="off" autofocus></div></div></div>' +
+      '<div class="field"><span class="lbl">' + esc(t('gf.deadline')) + '</span><div class="seg" data-seg="dt">' + segBtn('dt', 'date', base.deadlineType, t('gf.byDate')) + segBtn('dt', 'age', base.deadlineType, t('gf.byAge')) + '</div>' +
+      '<input class="input dt-date" type="date" id="gfDate" min="' + Calc.toISO(Calc.addDays(today, 1)) + '" value="' + esc(base.deadline || '') + '" aria-label="' + esc(t('gf.byDate')) + '"' + (base.deadlineType === 'date' ? '' : ' hidden') + '>' +
+      '<select class="input dt-age" id="gfAge" aria-label="' + esc(t('gf.age')) + '"' + (base.deadlineType === 'age' ? '' : ' hidden') + '>' + numOptions(ageNow + 1, 120, 1, Math.max(ageNow + 1, base.deadlineAge)) + '</select></div>' +
+      '<div class="field"><span class="lbl">' + esc(t('gf.how')) + '</span><div class="seg" data-seg="mode">' + segBtn('mode', 'daily', base.mode, t('gf.daily')) + segBtn('mode', 'total', base.mode, t('gf.total')) + '</div>' +
+      '<select class="input m-daily" id="gfPerDay" aria-label="' + esc(t('gf.perDay')) + '"' + (base.mode === 'daily' ? '' : ' hidden') + '>' + minutes.map(function (m) { return '<option value="' + m + '"' + (m === base.minutesPerDay ? ' selected' : '') + '>' + esc(I18n.dur(m)) + '</option>'; }).join('') + '</select>' +
+      '<input class="input m-total" type="number" inputmode="decimal" min="0.5" step="0.5" id="gfHours" value="' + base.targetHours + '" aria-label="' + esc(t('gf.hours')) + '"' + (base.mode === 'total' ? '' : ' hidden') + '></div>' +
+      '<div class="field"><span class="lbl">' + esc(t('gf.days')) + '</span><div class="seg" data-seg="days">' + segBtn('days', 'every', base.days, t('gf.every')) + segBtn('days', 'workdays', base.days, t('gf.workdays')) + segBtn('days', 'custom', base.days, t('gf.custom')) + '</div>' +
+      '<div class="chips wd-chips g-custom" style="margin-top:8px"' + (base.days === 'custom' ? '' : ' hidden') + '>' + [1, 2, 3, 4, 5, 6, 0].map(function (d) {
+        return '<button type="button" class="chip" data-gday="' + d + '" aria-pressed="' + (base.customDays.indexOf(d) >= 0) + '">' + esc(I18n.weekdayName(d)) + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="preview" id="gfPreview"></div><div class="err" id="gfErr" role="alert"></div>' +
+      '<div class="sheet-foot"><button type="button" class="btn" data-close>' + esc(t('set.cancel')) + '</button><button type="submit" class="btn primary">' + esc(src ? t('gf.save') : t('gf.add')) + '</button></div></form>';
+    var sh = openSheet(html, { label: src ? t('gf.titleEdit') : t('gf.titleNew') });
+    var f = $('#goalForm', sh.layer);
+    var update = function () { $('#gfPreview', f).innerHTML = goalPreview(draftFromForm(f, base), s, new Date()); $('#gfErr', f).textContent = ''; };
+    f.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-dt],[data-mode],[data-days],[data-gday]'); if (!b) return;
+      if (b.hasAttribute('data-gday')) { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); update(); return; }
+      var key = b.hasAttribute('data-dt') ? 'dt' : b.hasAttribute('data-mode') ? 'mode' : 'days', v = b.getAttribute('data-' + key);
+      f.setAttribute('data-' + key, v);
+      $$('[data-' + key + ']', f).forEach(function (x) { if (x !== f) x.setAttribute('aria-pressed', String(x.getAttribute('data-' + key) === v)); });
+      if (key === 'dt') { $('#gfDate', f).hidden = v !== 'date'; $('#gfAge', f).hidden = v !== 'age'; }
+      if (key === 'mode') { $('#gfPerDay', f).hidden = v !== 'daily'; $('#gfHours', f).hidden = v !== 'total'; }
+      if (key === 'days') $('.g-custom', f).hidden = v !== 'custom';
+      update();
+    });
+    f.addEventListener('input', update); f.addEventListener('change', update);
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var d = draftFromForm(f, base), err = draftError(d, s, new Date());
+      if (err) { $('#gfErr', f).textContent = err; return; }
+      var g = Store.normGoal(d);
+      if (src) { var i = data.goals.findIndex(function (x) { return x.id === src.id; }); data.goals[i] = g; }
+      else { g.startDate = Calc.toISO(new Date()); g.createdAt = Date.now(); data.goals.push(g); }
+      data.meta.goalPrompt = false; commit(); closeSheet();
+      if (route !== 'goals') location.hash = '#/goals'; else render();
+      toast(t('toast.goalSaved'));
+    });
+    update();
+  }
+
+  /* =========================================================
+     6c. LIFE IN WEEKS — 52 squares per row, one row per year
+     ========================================================= */
+  var WK = { cell: 10, step: 13, label: 26 };
+  function weekOf(birth, date) {
+    var age = Calc.countdown(birth, date).y, bday = Calc.startOfDay(Calc.addYears(birth, age));
+    return { row: age, col: Math.min(51, Math.floor(Calc.dayDiff(bday, date) / 7)) };
+  }
+  function viewWeeks() {
+    if (!data.profile.birthDate) return viewLife();
+    var s = calcSettings(), now = new Date(), birth = Calc.parseISO(s.birthDate), L = Calc.life(s, now), rows = s.targetAge;
+    var cur = weekOf(birth, now), dots = {}, rects = '', labels = '';
+    data.goals.forEach(function (g) {
+      if (g.status !== 'active') return;
+      var end = Calc.goalDeadline(g, s); if (end <= now) return;
+      var w = weekOf(birth, end); if (w.row >= rows) return;
+      var k = w.row + ':' + w.col; (dots[k] = dots[k] || []).push(g.emoji + ' ' + g.title);
+    });
+    for (var r = 0; r < rows; r++) {
+      if (r % 10 === 0) labels += '<text class="wk-lbl" x="0" y="' + (r * WK.step + 9) + '">' + r + '</text>';
+      for (var c = 0; c < 52; c++) {
+        var cls = r < cur.row || (r === cur.row && c < cur.col) ? 'l' : r === cur.row && c === cur.col ? 'n' : 'f';
+        rects += '<rect class="' + cls + '" x="' + (WK.label + c * WK.step) + '" y="' + r * WK.step + '" width="10" height="10" rx="2.5"/>';
+      }
+    }
+    var dotSvg = Object.keys(dots).map(function (k) {
+      var p = k.split(':'); return '<circle class="wk-dot" cx="' + (WK.label + Number(p[1]) * WK.step + 5) + '" cy="' + (Number(p[0]) * WK.step + 5) + '" r="3.2"/>';
+    }).join('');
+    var W = WK.label + 52 * WK.step - 3, H = rows * WK.step - 3;
+    var livedW = Math.floor(L.livedDays / 7), leftW = Math.floor(L.leftDays / 7);
+    weeksDots = dots;
+    return '<div class="page-head"><div><h1 class="section-title">' + esc(t('weeks.title')) + '</h1><p class="note" style="margin:2px 0 0">' + esc(t('weeks.note')) + '</p></div></div>' +
+      '<section class="card weeks-card stagger-one">' +
+      '<div class="wk-sum"><span><b>' + I18n.num(livedW) + '</b> ' + esc(t('weeks.sumLived', { n: '', w: I18n.unit(livedW, 'week') }).trim()) + '</span>' +
+      '<span class="left"><b>' + I18n.num(leftW) + '</b> ' + esc(t('weeks.sumLeft', { n: '', w: I18n.unit(leftW, 'week'), age: rows }).trim()) + '</span></div>' +
+      '<div class="wk-legend"><span><i class="l"></i>' + esc(t('weeks.lived')) + '</span><span><i class="n"></i>' + esc(t('weeks.now')) + '</span><span><i class="f"></i>' + esc(t('weeks.ahead')) + '</span><span><i class="d"></i>' + esc(t('weeks.goal')) + '</span></div>' +
+      '<div class="wk-info" id="wkInfo" aria-live="polite">' + esc(t('weeks.hint')) + '</div>' +
+      '<svg class="weeks" id="weeksSvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(t('weeks.title') + ': ' + I18n.num(livedW) + ' / ' + I18n.num(livedW + leftW)) + '">' +
+      labels + rects + dotSvg + '<rect id="wkHl" class="wk-hl" x="-20" y="-20" width="12" height="12" rx="3"/></svg></section>';
+  }
+  var weeksDots = {};
+  function weeksPointer(e) {
+    var svg = e.target.closest && e.target.closest('#weeksSvg'); if (!svg) return;
+    var s = calcSettings(), birth = Calc.parseISO(s.birthDate), box = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+    var x = (e.clientX - box.left) * vb.width / box.width - WK.label, y = (e.clientY - box.top) * vb.height / box.height;
+    var c = Math.floor(x / WK.step), r = Math.floor(y / WK.step);
+    if (c < 0 || c > 51 || r < 0 || r >= s.targetAge) return;
+    var start = Calc.addDays(Calc.startOfDay(Calc.addYears(birth, r)), c * 7);
+    var end = c === 51 ? Calc.addDays(Calc.startOfDay(Calc.addYears(birth, r + 1)), -1) : Calc.addDays(start, 6);
+    var now = new Date(), cur = weekOf(birth, now);
+    var st = r < cur.row || (r === cur.row && c < cur.col) ? 'lived' : r === cur.row && c === cur.col ? 'now' : 'ahead';
+    var fmt = { day: 'numeric', month: 'short', year: 'numeric' };
+    var info = t('weeks.info', { age: r, w: c + 1 }) + ' · ' + I18n.date(start, fmt) + ' – ' + I18n.date(end, fmt) + ' · ' + t('weeks.st.' + st);
+    var g = weeksDots[r + ':' + c];
+    $('#wkInfo').textContent = info + (g ? ' · ' + t('weeks.deadline', { t: g.join(', ') }) : '');
+    var hl = $('#wkHl'); hl.setAttribute('x', WK.label + c * WK.step - 1); hl.setAttribute('y', r * WK.step - 1);
   }
 
   /* =========================================================
@@ -447,7 +689,7 @@ var UI = (function () {
     var fk = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-fk');
     renderChrome();
     var v = $('#view');
-    v.innerHTML = route === 'settings' ? viewSettings() : viewLife();
+    v.innerHTML = route === 'settings' ? viewSettings() : route === 'goals' ? viewGoals() : route === 'weeks' ? viewWeeks() : viewLife();
     if (animate) stagger(v); else $$('.stagger', v).forEach(function (s) { s.classList.remove('stagger'); });
     countUps(v); growMarks(v); paintCounters();
     if (animate && !reduced()) v.animate([{ opacity: 0, transform: 'translate3d(0,10px,0)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.22,1,.36,1)' });
@@ -461,6 +703,7 @@ var UI = (function () {
   function setPath(path, value) { var p = path.split('.'); data[p[0]][p[1]] = value; }
   function getPath(path) { var p = path.split('.'); return data[p[0]][p[1]]; }
   function onClick(e) {
+    if (route === 'weeks') weeksPointer(e);
     var el = e.target.closest('[data-act]'); if (!el) return;
     var act = el.getAttribute('data-act'), v = el.getAttribute('data-v');
     switch (act) {
@@ -515,6 +758,37 @@ var UI = (function () {
       case 'precise-later': data.meta.precisePrompt = false; commit(); render(); break;
       case 'day-done': closeSheet(); break;
       case 'backup-later': data.meta.backupSnooze = Date.now() + 3 * 86400000; commit(); render(); break;
+      case 'goal-new': openGoalForm(null); break;
+      case 'goal-edit': openGoalForm(el.getAttribute('data-id')); break;
+      case 'goal-later': data.meta.goalPrompt = false; commit(); render(); break;
+      case 'checkin': {
+        var gid = el.getAttribute('data-id'), goal = data.goals.find(function (x) { return x.id === gid; }); if (!goal) return;
+        var glog = goalLog(gid), iso = Calc.toISO(new Date());
+        if (glog[iso]) delete glog[iso];
+        else {
+          var inp = document.querySelector('[data-set="checkin-min"][data-id="' + gid + '"]'), mins = Math.round(Number(inp && inp.value));
+          if (!(mins > 0)) mins = todayDefault(goal, Calc.goalPlan(goal, calcSettings(), new Date(), glog));
+          glog[iso] = Math.min(1440, mins); toast(t('toast.checkin'));
+        }
+        delete pendingMins[gid]; commit(); render(); break;
+      }
+      case 'goal-achieve': case 'goal-restore': {
+        var ga = data.goals.find(function (x) { return x.id === el.getAttribute('data-id'); }); if (!ga) return;
+        var was = { status: ga.status, achievedAt: ga.achievedAt };
+        ga.status = act === 'goal-achieve' ? 'achieved' : 'active'; ga.achievedAt = act === 'goal-achieve' ? Date.now() : 0; commit(); render();
+        if (act === 'goal-achieve') toast(t('toast.goalAchieved'), { undo: function () { ga.status = was.status; ga.achievedAt = was.achievedAt; commit(); render(); } });
+        break;
+      }
+      case 'goal-delete': {
+        var gd = el.getAttribute('data-id');
+        confirmBox(t('goal.delTitle'), t('goal.delText'), t('goal.delete'), true).then(function (ok) {
+          if (!ok) return;
+          var gi = data.goals.findIndex(function (x) { return x.id === gd; }); if (gi < 0) return;
+          var removed = data.goals.splice(gi, 1)[0], rlog = data.checkins[gd]; delete data.checkins[gd]; commit(); render();
+          toast(t('toast.goalDeleted'), { undo: function () { data.goals.splice(gi, 0, removed); if (rlog) data.checkins[gd] = rlog; commit(); render(); } });
+        });
+        break;
+      }
     }
   }
   function onChange(e) {
@@ -531,6 +805,11 @@ var UI = (function () {
       if (k === 'retireAge' && data.work.retireAge <= data.work.startAge) data.work.startAge = data.work.retireAge - 1;
       commit(); render();
     } else if (set === 'age') { data.horizon.targetAge = Number(el.value); commit(); render(); }
+    else if (set === 'checkin-min') {
+      var id = el.getAttribute('data-id'), v = Math.max(1, Math.min(1440, Math.round(Number(el.value)) || 0)), lg = goalLog(id), today = Calc.toISO(new Date());
+      if (!(Number(el.value) > 0)) return;
+      if (lg[today]) { lg[today] = v; commit(); render(); } else pendingMins[id] = v;
+    }
   }
   function onInput(e) {
     var el = e.target;
@@ -599,6 +878,7 @@ var UI = (function () {
     });
     window.addEventListener('pagehide', function () { Store.flush(); });
     mqDark.addEventListener('change', function () { if (data && data.prefs.theme === 'system') applyTheme(); });
+    document.addEventListener('pointermove', function (e) { if (route === 'weeks' && e.pointerType === 'mouse') weeksPointer(e); }, { passive: true });
     initCursorLight();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

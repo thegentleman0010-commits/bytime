@@ -137,8 +137,108 @@ var Calc = (function () {
     return first >= n ? 0 : Math.floor((n - 1 - first) / 7) + 1;
   }
 
+  /* =========================================================
+     SHORT RANGE (goals): REAL calendar days, chosen working weekdays,
+     no vacation. Today counts by the share of the day that is left.
+     ========================================================= */
+  function isWorkday(s, day) {
+    if (!s.work || !s.work.enabled || s.work.weekdays.indexOf(day.getDay()) < 0) return false;
+    var p = workPeriod(s), d = startOfDay(day);
+    return d >= startOfDay(p.start) && d < startOfDay(p.end);
+  }
+  function shortRange(s, now, end) {
+    var loads = dayLoads(s), out = { days: 0, workdays: 0, daysOff: 0, freeMinutes: 0, calendarHours: 0 };
+    var d = startOfDay(now), first = true, guard = 0;
+    while (d < end && guard++ < 50000) {
+      var w = first ? 1 - fracOfDay(now) : 1, wd = isWorkday(s, d);
+      out.days += w;
+      if (wd) out.workdays += w; else out.daysOff += w;
+      out.freeMinutes += w * (wd ? loads.freeWorkday : loads.freeDayoff);
+      d = addDays(d, 1); first = false;
+    }
+    out.calendarHours = out.days * 24;
+    return out;
+  }
+  /* whole days in [from's date, end) whose weekday is in `dows` */
+  function countDays(from, end, dows) {
+    var a = startOfDay(from), n = dayDiff(a, end), total = 0;
+    if (n <= 0 || !dows.length) return 0;
+    for (var i = 0; i < dows.length; i++) {
+      var first = (dows[i] - a.getDay() + 7) % 7;
+      if (first < n) total += Math.floor((n - 1 - first) / 7) + 1;
+    }
+    return total;
+  }
+
+  /* ---------- goals ---------- */
+  function goalDeadline(goal, s) {
+    return goal.deadlineType === 'age' ? startOfDay(addYears(parseISO(s.birthDate), goal.deadlineAge)) : parseISO(goal.deadline);
+  }
+  function goalDows(goal, s) {
+    if (goal.days === 'workdays') return s.work && s.work.enabled && s.work.weekdays.length ? s.work.weekdays.slice() : [0, 1, 2, 3, 4, 5, 6];
+    if (goal.days === 'custom') return goal.customDays && goal.customDays.length ? goal.customDays.slice() : [0, 1, 2, 3, 4, 5, 6];
+    return [0, 1, 2, 3, 4, 5, 6];
+  }
+  function sumLog(log, fromISO, toISO_) {
+    var m = 0;
+    for (var k in log) if (log[k] > 0 && (!fromISO || k >= fromISO) && (!toISO_ || k <= toISO_)) m += log[k];
+    return m;
+  }
+  /* streak of planned days with a check-in, counting back from today (an open today does not break it) */
+  function streaks(log, dows, startISO, now) {
+    var today = startOfDay(now), d = today, cur = 0, run = 0, best = 0, guard = 0, broken = false;
+    while (toISO(d) >= startISO && guard++ < 20000) {
+      if (dows.indexOf(d.getDay()) >= 0) {
+        var done = log[toISO(d)] > 0;
+        if (done) { if (!broken) cur++; }
+        else if (d < today) broken = true;
+      }
+      d = addDays(d, -1);
+    }
+    d = parseISO(startISO); guard = 0;
+    while (d <= today && guard++ < 20000) {
+      if (dows.indexOf(d.getDay()) >= 0) { if (log[toISO(d)] > 0) { run++; if (run > best) best = run; } else if (d < today) run = 0; }
+      d = addDays(d, 1);
+    }
+    return { current: cur, best: best };
+  }
+  /* everything a goal card needs */
+  function goalPlan(goal, s, now, log) {
+    log = log || {};
+    var end = goalDeadline(goal, s), today = startOfDay(now), todayISO = toISO(today);
+    var start = parseISO(goal.startDate || todayISO); if (start > today) start = today;
+    var dows = goalDows(goal, s), range = shortRange(s, now, end > now ? end : now);
+    var doneToday = log[todayISO] > 0, invested = sumLog(log, toISO(start));
+    var plannedFromToday = countDays(today, end, dows);
+    var remainingDays = Math.max(0, plannedFromToday - (doneToday && dows.indexOf(today.getDay()) >= 0 ? 1 : 0));
+    var plannedTotal = countDays(start, end, dows);
+    var missed = 0, d = start, guard = 0;
+    while (d < today && guard++ < 50000) { if (dows.indexOf(d.getDay()) >= 0 && !(log[toISO(d)] > 0)) missed++; d = addDays(d, 1); }
+    var targetMin, perDay, needed;
+    if (goal.mode === 'total') {
+      targetMin = goal.targetHours * 60;
+      needed = remainingDays ? Math.ceil(Math.max(0, targetMin - invested) / remainingDays) : 0;
+      perDay = needed;
+    } else {
+      perDay = goal.minutesPerDay;
+      targetMin = perDay * plannedTotal;
+      needed = remainingDays ? Math.ceil(Math.max(0, targetMin - invested) / remainingDays) : 0;
+    }
+    var investAhead = goal.mode === 'total' ? Math.max(0, targetMin - invested) : perDay * plannedFromToday;
+    var plannedToDate = goal.mode === 'total' ? 0 : perDay * countDays(start, addDays(today, 1), dows);
+    return {
+      end: end, passed: end <= now, dows: dows, range: range,
+      plannedDays: plannedFromToday, remainingDays: remainingDays, plannedTotal: plannedTotal, missed: missed,
+      perDay: perDay, needed: needed, targetMinutes: targetMin, invested: invested, plannedToDate: plannedToDate,
+      invest: investAhead, shareOfFree: range.freeMinutes ? investAhead / range.freeMinutes : 0,
+      freeAfter: Math.max(0, range.freeMinutes - investAhead), doneToday: doneToday,
+      streak: streaks(log, dows, toISO(start), now)
+    };
+  }
+
   return {
     DAY_MS: DAY_MS, YEAR_DAYS: YEAR_DAYS, HOURS_PER_YEAR: HOURS_PER_YEAR, MIN_PER_DAY: MIN_PER_DAY,
+    isWorkday: isWorkday, shortRange: shortRange, countDays: countDays, goalDeadline: goalDeadline, goalDows: goalDows, goalPlan: goalPlan, sumLog: sumLog,
     parseISO: parseISO, isValidISO: isValidISO, toISO: toISO, startOfDay: startOfDay, addDays: addDays, addYears: addYears,
     dayDiff: dayDiff, daysBetween: daysBetween, fracOfDay: fracOfDay,
     activeCategories: activeCategories, dayLoads: dayLoads, workdayShare: workdayShare, targetDate: targetDate,
