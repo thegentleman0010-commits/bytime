@@ -5,7 +5,7 @@
    ========================================================= */
 var APP = {
   NAME: 'byTime',
-  VERSION: '0.2.0',
+  VERSION: '0.3.0',
   STORAGE_KEY: 'bytime.data',
   SCHEMA_VERSION: 1
 };
@@ -29,5 +29,8 @@ var DEFAULTS = {
   freeStyle: { emoji: '🕊️', color: '#0ABAB5' },
   /* colours offered for custom categories (no orange, light red is reserved for warnings) */
   swatches: ['#0ABAB5', '#3B5BDB', '#C77DE8', '#2F9A57', '#E86A9F', '#1C6FA8', '#5C4BC4', '#7FB77E', '#5FA8D3', '#8FA3A6'],
+  /* "what if" equivalents: hours per book (≈ 8 h of reading), hours per new language
+     (US Foreign Service Institute: ≈ 2,200 class hours for Arabic, Chinese, Japanese, Korean) */
+  equiv: { bookHours: 8, languageHours: 2200 },
   prefs: { theme: 'system', calm: false, islamic: true, watermark: '' }
 };

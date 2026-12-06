@@ -34,6 +34,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/islamic.js"></script>
 <script src="js/storage.js"></script>
+<script src="js/share.js"></script>
 <script>
 (function () {
   'use strict';
@@ -154,6 +155,35 @@
     equal(g, 'RU decimal 9.86', I18n.num(9.86, 2, 2) + ' ' + I18n.unit(9.86, 'year'), '9,86 года');
     I18n.setLang('en');
     equal(g, 'EN duration 415 min', I18n.dur(415), '6h 55m');
+  })();
+
+  /* ---------- Phase 3 — what's left, what if, Islamic layer, Stories ---------- */
+  (function () {
+    var g = group('Phase 3 — what’s left, what if, Islamic layer, Stories', 'Test A settings · now 2026-12-06 00:00 · expected values checked by an independent script');
+    var now = new Date(2026, 11, 6, 0, 0, 0), s = settings(), L = Calc.life(s, now), C = Calc.leftCounters(s, now, L);
+    near(g, 'Fridays left (what’s left)', C.fridays, 2769, 0);
+    near(g, 'Birthdays left (27th → 80th)', C.birthdays, 54, 0);
+    near(g, 'Days off left (weekends, vacations, after 60)', C.daysOff, 11447, 0);
+    equal(g, 'Hijri age (Umm al-Qura)', Islamic.hijriAge(L.birth, now), 27);
+    near(g, 'What if: phone −30 min a day → + years', Calc.whatIf(s, now, { phone: 30 }).years, 1.106, 0.01);
+    near(g, 'What if: retire at 55 → + years', Calc.whatIf(s, now, { retireAge: 55 }).years, 0.821, 0.01);
+    near(g, 'What if: sleep +60 min → − years (workday free stops at 0)', Calc.whatIf(s, now, { sleep: 60 }).years, -2.136, 0.01);
+    near(g, 'What if: phone −30, sleep −30, retire 55 together', Calc.whatIf(s, now, { phone: 30, sleep: -30, retireAge: 55 }).years, 3.033, 0.01);
+    var co = Calc.applyWhatIf(s, { commute: 30 }).categories.find(function (c) { return c.id === 'commute'; });
+    equal(g, 'What if: commute +30 only on travel days (workday / day off)', co.work + ' / ' + co.off, '90 / 0');
+    equal(g, 'What if never changes the real settings', s.categories.find(function (c) { return c.id === 'phone'; }).work, 120);
+    var eq = Calc.equivalents(3200, DEFAULTS.equiv);
+    equal(g, '3,200 hours ≈ a new language · books', eq.languages + ' · ' + eq.books, '1 · 400');
+    equal(g, 'Verified texts: Al-Asr + 4 hadith, nothing else', (Islamic.ASR.ar ? 1 : 0) + Islamic.REMINDERS.length, 5);
+    equal(g, 'Reminder rotates daily', Islamic.reminderFor(now, 0) !== Islamic.reminderFor(Calc.addDays(now, 1), 0), true);
+    equal(g, 'Opening words of Al-Asr', Islamic.asrOpening(), 'وَالْعَصْرِ');
+    var D = Store.normalize({ profile: { birthDate: '2000-01-01' }, prefs: { watermark: '@the_gentlman' } });
+    var m = Share.model(D, now), json = JSON.stringify(m);
+    var forms = ['2000-01-01', '01.01.2000', '1/1/2000', '1 January 2000', '1 января 2000'];
+    equal(g, 'Stories image: no birth date in any form', forms.some(function (x) { return json.indexOf(x) >= 0; }), false);
+    equal(g, 'Stories image: top 3 categories', m.top.map(function (r) { return r.name; }).join(', '), 'Sleep, Work, Phone & social media');
+    equal(g, 'Stories image: free time + watermark', m.big + ' ' + m.unit + ' · ' + m.watermark, '9.86 years · @the_gentlman');
+    equal(g, 'Stories image size', Share.W + ' × ' + Share.H, '1080 × 1920');
   })();
 
   /* ---------- render ---------- */

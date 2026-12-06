@@ -58,7 +58,7 @@ var I18n = (function () {
       'set.vacation': 'Vacation weeks per year', 'set.startAge': 'Work from age', 'set.retireAge': 'Retirement age',
       'set.workNote': 'If you are older than the start age, work is counted from today.',
       'set.display': 'Language & look', 'set.theme': 'Theme', 'theme.system': 'System', 'theme.light': 'Light', 'theme.darkOpt': 'Dark',
-      'set.islamic': 'Islamic layer', 'set.islamicHint': "Surah Al-'Asr, Hijri age, Ramadans, prayer time in daily habits",
+      'set.islamic': 'Islamic layer', 'set.islamicHint': "Surah Al-'Asr, Hijri age, Ramadans, daily reminder, prayer time in daily habits",
       'set.data': 'Data & privacy', 'set.private': 'All your data stays on this device. Nothing is sent anywhere.',
       'set.export': 'Export backup', 'set.import': 'Import backup', 'set.lastBackup': 'Last backup: {d}', 'set.never': 'never',
       'set.reset': 'Erase all data', 'set.resetTitle': 'Erase everything?',
@@ -111,7 +111,32 @@ var I18n = (function () {
       'gf.errName': 'Name your goal.', 'gf.errDeadline': 'Pick a deadline in the future.', 'gf.errDays': 'Pick at least one day.', 'gf.errHours': 'Enter the target hours.',
 
       'onb.goal.title': 'Add your first goal', 'onb.goal.text': 'See how much REAL free time you have until its deadline.', 'onb.goal.add': 'Add goal',
-      'toast.goalSaved': 'Goal saved', 'toast.goalDeleted': 'Goal deleted', 'toast.goalAchieved': 'Goal achieved — well done!', 'toast.checkin': 'Checked in ✓'
+      'toast.goalSaved': 'Goal saved', 'toast.goalDeleted': 'Goal deleted', 'toast.goalAchieved': 'Goal achieved — well done!', 'toast.checkin': 'Checked in ✓',
+
+      /* v0.3 — Islamic layer, what's left, what if, share */
+      'asr.hijri': 'Hijri age: {n} {u}',
+      'rem.title': 'Reminder of the day', 'rem.next': 'Next', 'fact.title': 'Your number of the day',
+      'fact.fridays': '{u} left until {age}', 'fact.phone': 'your phone will take from the time ahead',
+      'fact.free': 'truly free a day, on average', 'fact.bdays': '{u} left until {age}',
+      'fact.weeks': '{u} already lived — {m} ahead', 'fact.daysOff': '{u} left — weekends, vacations and after retirement',
+      'fact.cut': 'of free time back if you cut your phone by 30 min a day',
+      'left.title': 'What’s left', 'left.until': 'until {age}', 'left.note': 'Days off include weekends, vacations and the years after retirement.',
+      'left.goals': 'Until your goals', 'left.goalFree': '≈ {free} truly free', 'left.noGoals': 'Add a goal to see how much time is left until it.',
+      'u.friday.one': 'Friday', 'u.friday.other': 'Fridays', 'u.ramadan.one': 'Ramadan', 'u.ramadan.other': 'Ramadans',
+      'u.birthday.one': 'birthday', 'u.birthday.other': 'birthdays', 'u.dayoff.one': 'day off', 'u.dayoff.other': 'days off',
+      'u.book.one': 'book', 'u.book.other': 'books', 'u.lang.one': 'new language', 'u.lang.other': 'new languages',
+      'wi.title': 'What if…', 'wi.note': 'Move a slider — see how much free time you win back or lose.',
+      'wi.phone': 'Cut phone', 'wi.sleep': 'Sleep', 'wi.commute': 'Commute', 'wi.commuteHint': 'on the days you travel',
+      'wi.retire': 'Retirement', 'wi.retireAt': 'at {n}', 'wi.perDay': '{d} a day', 'wi.none': 'no change', 'wi.asNow': 'as now',
+      'wi.earlier': '{n} {u} earlier', 'wi.later': '{n} {u} later',
+      'wi.free': '{u} of free time', 'wi.idle': 'Move a slider to see the difference.',
+      'wi.hours': '≈ {h} hours · {d} a day on average', 'wi.lang1': 'enough to learn a new language', 'wi.langs': 'enough to learn ≈ {n} {u}', 'wi.books': '≈ {n} {u}',
+      'wi.assume': 'A book ≈ 8 h · a new language ≈ 2,200 h (US Foreign Service Institute estimate for Arabic).',
+      'wi.reset': 'Reset', 'wi.apply': 'Apply to my settings', 'toast.wiApplied': 'Applied to your settings',
+      'share.btn': 'Share to Stories', 'share.title': 'Share to Stories', 'share.text': 'A 1080 × 1920 image for Stories. Your birth date is never on it.',
+      'share.wm': 'Watermark (optional)', 'share.share': 'Share', 'share.download': 'Download PNG', 'share.making': 'Drawing your image…',
+      'share.top': 'Where the rest goes', 'share.horizon': 'Planning horizon: age {age}', 'share.fail': 'Couldn’t create the image.', 'toast.downloaded': 'Image downloaded',
+      'set.wm': 'Stories watermark', 'set.wmHint': 'Optional — shown at the bottom of your Stories image, e.g. @username.'
     },
     ru: {
       'app.tagline': 'Клянусь временем',
@@ -164,7 +189,7 @@ var I18n = (function () {
       'set.vacation': 'Недель отпуска в год', 'set.startAge': 'Работаю с возраста', 'set.retireAge': 'Пенсия в возрасте',
       'set.workNote': 'Если ты старше возраста начала, работа считается с сегодняшнего дня.',
       'set.display': 'Язык и вид', 'set.theme': 'Тема', 'theme.system': 'Системная', 'theme.light': 'Светлая', 'theme.darkOpt': 'Тёмная',
-      'set.islamic': 'Исламский слой', 'set.islamicHint': 'Сура аль-Аср, возраст по хиджре, Рамаданы, намаз в привычках',
+      'set.islamic': 'Исламский слой', 'set.islamicHint': 'Сура аль-Аср, возраст по хиджре, Рамаданы, напоминание дня, намаз в привычках',
       'set.data': 'Данные и приватность', 'set.private': 'Все данные хранятся только на этом устройстве. Ничего никуда не отправляется.',
       'set.export': 'Сохранить копию', 'set.import': 'Загрузить копию', 'set.lastBackup': 'Последняя копия: {d}', 'set.never': 'никогда',
       'set.reset': 'Стереть все данные', 'set.resetTitle': 'Стереть всё?',
@@ -220,7 +245,35 @@ var I18n = (function () {
       'gf.errName': 'Назови цель.', 'gf.errDeadline': 'Выбери срок в будущем.', 'gf.errDays': 'Выбери хотя бы один день.', 'gf.errHours': 'Укажи цель в часах.',
 
       'onb.goal.title': 'Добавь первую цель', 'onb.goal.text': 'Узнай, сколько реально свободного времени у тебя до срока.', 'onb.goal.add': 'Добавить цель',
-      'toast.goalSaved': 'Цель сохранена', 'toast.goalDeleted': 'Цель удалена', 'toast.goalAchieved': 'Цель достигнута — отлично!', 'toast.checkin': 'Отмечено ✓'
+      'toast.goalSaved': 'Цель сохранена', 'toast.goalDeleted': 'Цель удалена', 'toast.goalAchieved': 'Цель достигнута — отлично!', 'toast.checkin': 'Отмечено ✓',
+
+      /* v0.3 — исламский слой, что осталось, а что если, поделиться */
+      'asr.hijri': 'Возраст по хиджре: {n} {u}',
+      'rem.title': 'Напоминание дня', 'rem.next': 'Дальше', 'fact.title': 'Твоё число дня',
+      'fact.fridays': '{u} осталось до {age}', 'fact.phone': 'заберёт телефон из оставшегося времени',
+      'fact.free': 'реально свободно в день в среднем', 'fact.bdays': '{u} осталось до {age}',
+      'fact.weeks': '{u} уже прожито — впереди {m}', 'fact.daysOff': '{u} впереди — выходные, отпуска и пенсия',
+      'fact.cut': 'свободного времени вернётся, если сократить телефон на 30 мин в день',
+      'left.title': 'Что осталось', 'left.until': 'до {age}', 'left.note': 'Выходные — это выходные дни, отпуска и годы после пенсии.',
+      'left.goals': 'До твоих целей', 'left.goalFree': '≈ {free} реально свободно', 'left.noGoals': 'Добавь цель — увидишь, сколько времени до неё осталось.',
+      'u.friday.one': 'пятница', 'u.friday.few': 'пятницы', 'u.friday.many': 'пятниц', 'u.friday.other': 'пятницы',
+      'u.ramadan.one': 'Рамадан', 'u.ramadan.few': 'Рамадана', 'u.ramadan.many': 'Рамаданов', 'u.ramadan.other': 'Рамадана',
+      'u.birthday.one': 'день рождения', 'u.birthday.few': 'дня рождения', 'u.birthday.many': 'дней рождения', 'u.birthday.other': 'дня рождения',
+      'u.dayoff.one': 'выходной', 'u.dayoff.few': 'выходных', 'u.dayoff.many': 'выходных', 'u.dayoff.other': 'выходного',
+      'u.book.one': 'книга', 'u.book.few': 'книги', 'u.book.many': 'книг', 'u.book.other': 'книги',
+      'u.lang.one': 'новый язык', 'u.lang.few': 'новых языка', 'u.lang.many': 'новых языков', 'u.lang.other': 'новых языка',
+      'wi.title': 'А что если…', 'wi.note': 'Двигай ползунки — увидишь, сколько свободного времени вернёшь или потеряешь.',
+      'wi.phone': 'Меньше телефона', 'wi.sleep': 'Сон', 'wi.commute': 'Дорога', 'wi.commuteHint': 'в дни, когда ездишь',
+      'wi.retire': 'Пенсия', 'wi.retireAt': 'в {n} {u}', 'wi.perDay': '{d} в день', 'wi.none': 'без изменений', 'wi.asNow': 'как сейчас',
+      'wi.earlier': 'на {n} {u} раньше', 'wi.later': 'на {n} {u} позже',
+      'wi.free': '{u} свободного времени', 'wi.idle': 'Подвигай ползунок, чтобы увидеть разницу.',
+      'wi.hours': '≈ {h} ч · {d} в день в среднем', 'wi.lang1': 'хватит, чтобы выучить новый язык', 'wi.langs': 'хватит, чтобы выучить ≈ {n} {u}', 'wi.books': '≈ {n} {u}',
+      'wi.assume': 'Книга ≈ 8 ч · новый язык ≈ 2 200 ч (оценка Института дипслужбы США для арабского).',
+      'wi.reset': 'Сбросить', 'wi.apply': 'Применить к настройкам', 'toast.wiApplied': 'Применено к настройкам',
+      'share.btn': 'Поделиться в сторис', 'share.title': 'Поделиться в сторис', 'share.text': 'Картинка 1080 × 1920 для сторис. Даты рождения на ней нет никогда.',
+      'share.wm': 'Подпись (необязательно)', 'share.share': 'Поделиться', 'share.download': 'Скачать PNG', 'share.making': 'Рисую картинку…',
+      'share.top': 'На что уйдёт остальное', 'share.horizon': 'Горизонт планирования: {age}', 'share.fail': 'Не удалось создать картинку.', 'toast.downloaded': 'Картинка скачана',
+      'set.wm': 'Подпись на сторис', 'set.wmHint': 'Необязательно — внизу картинки для сторис, например @username.'
     }
   };
 

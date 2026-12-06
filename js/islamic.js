@@ -86,5 +86,13 @@ var Islamic = (function () {
     return count;
   }
 
-  return { ASR: ASR, REMINDERS: REMINDERS, hijri: hijri, hijriAge: hijriAge, ramadansLeft: ramadansLeft, calendarFor: calendarFor };
+  /* daily reminder: one of the verified texts above, rotating by calendar day (offset = "next" taps) */
+  function reminderFor(now, offset) {
+    var n = REMINDERS.length, i = ((Calc.dayNumber(now) + (offset || 0)) % n + n) % n;
+    return REMINDERS[i];
+  }
+  /* the opening words "وَالْعَصْرِ" (By Time), taken from the verified text itself */
+  function asrOpening() { return ASR.ar.split('۝')[0].trim(); }
+
+  return { ASR: ASR, REMINDERS: REMINDERS, hijri: hijri, hijriAge: hijriAge, ramadansLeft: ramadansLeft, calendarFor: calendarFor, reminderFor: reminderFor, asrOpening: asrOpening };
 })();

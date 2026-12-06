@@ -44,7 +44,8 @@ var UI = (function () {
     target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
     edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.8 1.2 2.8 2.5 3-.5-2.5-.6-5 0-8z"/>'
+    flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.8 1.2 2.8 2.5 3-.5-2.5-.6-5 0-8z"/>',
+    share: '<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M8 10.5H6.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2H16"/>'
   };
   function ic(name, cls) { return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>'; }
 
@@ -296,7 +297,8 @@ var UI = (function () {
       (!data.meta.precisePrompt && data.meta.goalPrompt && !data.goals.length ? '<div class="banner">' + ic('target') + '<div class="grow"><b>' + esc(t('onb.goal.title')) + '</b><br><span class="muted">' + esc(t('onb.goal.text')) + '</span></div>' +
       '<button class="btn sm primary" data-act="goal-new">' + esc(t('onb.goal.add')) + '</button><button class="btn sm ghost" data-act="goal-later">' + esc(t('onb.later')) + '</button></div>' : '') +
       (L.leftDays <= 0 ? '<div class="banner">' + ic('hourglass') + '<div class="grow">' + esc(t('life.over')) + '</div></div>' : '') + overflowWarn(A.loads);
-    var hero = '<section class="card hero hov span-2"><div class="eyebrow">' + esc(t('free.title')) + '</div>' +
+    var hero = '<section class="card hero hov span-2"><div class="hero-top"><div class="eyebrow">' + esc(t('free.title')) + '</div>' +
+      '<button class="icon-btn share-btn" data-act="share" aria-label="' + esc(t('share.btn')) + '" title="' + esc(t('share.btn')) + '">' + ic('share') + '</button></div>' +
       '<div class="hero-num"><b data-count="free" data-to="' + A.free.years.toFixed(4) + '" data-dec="2">' + I18n.num(numCache.free || 0, 2, 2) + '</b><span>' + esc(I18n.unit(A.free.years, 'year')) + '</span></div>' +
       '<div class="per-day">' + esc(t('free.perDay', { h: I18n.dur(A.free.hoursPerDay * 60) })) + '</div>' +
       '<div class="sub">' + esc(t('free.sub')) + '</div>' +
@@ -309,7 +311,8 @@ var UI = (function () {
       '<div class="progress-legend"><span>' + esc(t('life.livedPct', { p: I18n.num(L.livedPct, 1, 1) })) + '</span><span class="left">' + esc(t('life.leftPct', { p: I18n.num(leftPct, 1, 1) })) + '</span></div>' +
       '<div class="horizon-line">' + esc(t('life.horizon', { age: target })) + ' · ' + esc(data.prefs.islamic ? t('horizon.islamic') : t('horizon.note')) +
       ' <a class="btn sm ghost" href="#/settings">' + esc(t('life.change')) + ic('right', 'sm') + '</a></div></section>';
-    return top + '<div class="grid dash stagger">' + hero + counter + progress + breakdownCard(L) + '</div>';
+    return top + '<div class="grid dash stagger">' + (data.prefs.islamic ? asrCard(L, now) : '') + hero + counter + progress +
+      leftCard(s, L, now) + reminderCard(s, L, now) + breakdownCard(L) + whatIfCard(s, now) + '</div>';
   }
 
   /* =========================================================
@@ -548,6 +551,193 @@ var UI = (function () {
   }
 
   /* =========================================================
+     6d. v0.3 — ISLAMIC LAYER, "WHAT'S LEFT", REMINDER, WHAT IF, SHARE
+     ========================================================= */
+  /* header: Surah Al-'Asr (verified text) + meaning + Hijri age */
+  function asrCard(L, now) {
+    var A = Islamic.ASR, lang = I18n.lang, age = Islamic.hijriAge(L.birth, now), ref = A.ref[lang] || A.ref.en;
+    var ar = esc(A.ar).replace(/۝/g, '<span class="ayah" aria-hidden="true">۝</span>');
+    return '<section class="card asr span-2" aria-label="' + esc(ref) + '"><p class="asr-ar" lang="ar" dir="rtl">' + ar + '</p>' +
+      '<p class="asr-tr">' + esc(A[lang] || A.en) + '</p>' +
+      '<div class="asr-foot"><span>' + esc(ref) + '</span><span class="pill">' + ic('moon', 'sm') + esc(t('asr.hijri', { n: I18n.num(age), u: I18n.unit(age, 'year') })) + '</span></div></section>';
+  }
+
+  /* Fridays · Ramadans · birthdays · days off · time until each goal */
+  function leftCard(s, L, now) {
+    var C = Calc.leftCounters(s, now, L), isl = data.prefs.islamic;
+    var tiles = [{ k: 'fri', em: isl ? '🕌' : '📅', n: C.fridays, u: 'friday' }];
+    if (isl) tiles.push({ k: 'ram', em: '🌙', n: Islamic.ramadansLeft(now, L.target), u: 'ramadan' });
+    tiles.push({ k: 'bday', em: '🎂', n: C.birthdays, u: 'birthday' }, { k: 'off', em: '🌴', n: C.daysOff, u: 'dayoff' });
+    var goals = data.goals.filter(function (g) { return g.status === 'active'; })
+      .map(function (g) { return { g: g, end: Calc.goalDeadline(g, s) }; })
+      .filter(function (x) { return x.end > now; })
+      .sort(function (a, b) { return a.end - b.end; });
+    var rows = goals.map(function (x) {
+      var R = Calc.shortRange(s, now, x.end);
+      return '<div class="lg-row"><span class="em" aria-hidden="true">' + esc(x.g.emoji) + '</span><span class="nm">' + esc(x.g.title) + '</span>' +
+        '<span class="val">' + esc(daysText(R.days)) + '</span><span class="det">' + esc(t('left.goalFree', { free: bigDur(R.freeMinutes) })) + '</span></div>';
+    }).join('');
+    return '<section class="card left-card"><div class="card-head"><span class="card-title">' + esc(t('left.title')) + '</span><span class="spacer"></span>' +
+      '<span class="faint head-note">' + esc(t('left.until', { age: s.targetAge })) + '</span></div>' +
+      '<div class="left-tiles">' + tiles.map(function (x) {
+        return '<div class="lt"><span class="em" aria-hidden="true">' + x.em + '</span><b data-count="left:' + x.k + '" data-to="' + x.n + '">' + I18n.num(numCache['left:' + x.k] || 0) + '</b>' +
+          '<small>' + esc(I18n.unit(x.n, x.u)) + '</small></div>';
+      }).join('') + '</div><p class="note" style="margin:10px 0 0">' + esc(t('left.note')) + '</p>' +
+      '<div class="lg"><span class="lbl">' + esc(t('left.goals')) + '</span>' + (rows ||
+        '<p class="note">' + esc(t('left.noGoals')) + '</p><button class="btn sm" data-act="goal-new">' + ic('plus', 'sm') + esc(t('gf.add')) + '</button>') + '</div></section>';
+  }
+
+  /* reminder of the day: ONLY the verified texts; with the Islamic layer off — a fact from your own numbers */
+  var remShift = 0;
+  function facts(s, L, now) {
+    var C = Calc.leftCounters(s, now, L), A = L.ahead, age = s.targetAge, out = [];
+    out.push({ big: I18n.num(C.fridays), text: t('fact.fridays', { u: I18n.unit(C.fridays, 'friday'), age: age }) });
+    var ph = A.rows.find(function (r) { return r.id === 'phone'; });
+    if (ph && ph.years >= 0.05) out.push({ big: yearsText(ph.years, 1), text: t('fact.phone') });
+    out.push({ big: I18n.dur(A.free.hoursPerDay * 60), text: t('fact.free') });
+    out.push({ big: I18n.num(C.birthdays), text: t('fact.bdays', { u: I18n.unit(C.birthdays, 'birthday'), age: age }) });
+    var wl = Math.floor(L.livedDays / 7), wa = Math.floor(L.leftDays / 7);
+    out.push({ big: I18n.num(wl), text: t('fact.weeks', { u: I18n.unit(wl, 'week'), m: I18n.num(wa) }) });
+    out.push({ big: I18n.num(C.daysOff), text: t('fact.daysOff', { u: I18n.unit(C.daysOff, 'dayoff') }) });
+    var cut = Calc.whatIf(s, now, { phone: 30 });
+    if (cut.years >= 0.05) out.push({ big: '+' + yearsText(cut.years, 1), text: t('fact.cut') });
+    return out;
+  }
+  function reminderCard(s, L, now) {
+    var head = function (title) {
+      return '<div class="card-head"><span class="card-title">' + esc(title) + '</span><span class="spacer"></span><button class="icon-btn" data-act="rem-next" aria-label="' + esc(t('rem.next')) + '" title="' + esc(t('rem.next')) + '">' + ic('right') + '</button></div>';
+    };
+    if (data.prefs.islamic) {
+      var R = Islamic.reminderFor(now, remShift), lang = I18n.lang;
+      return '<section class="card rem">' + head(t('rem.title')) + '<p class="rem-ar" lang="ar" dir="rtl">' + esc(R.ar) + '</p>' +
+        '<p class="rem-tr">' + esc(R[lang] || R.en) + '</p><div class="rem-ref">' + esc(R.ref[lang] || R.ref.en) + '</div></section>';
+    }
+    var F = facts(s, L, now), f = F[((Calc.dayNumber(now) + remShift) % F.length + F.length) % F.length];
+    return '<section class="card rem fact">' + head(t('fact.title')) + '<div class="fact-big">' + esc(f.big) + '</div><p class="fact-tx">' + esc(f.text) + '</p></section>';
+  }
+
+  /* "what if" simulator — sliders change a copy of the settings, never the real ones (until "Apply") */
+  var wi = { phone: 0, sleep: 0, commute: 0, retire: null };
+  function wiSpec(s, now) {
+    var get = function (id) { return data.categories.find(function (c) { return c.id === id; }) || { work: 0, off: 0 }; };
+    var ph = get('phone'), co = get('commute'), w = data.work;
+    var spec = [
+      { k: 'phone', em: '📱', min: 0, max: Math.max(60, Math.ceil(Math.max(ph.work, ph.off) / 15) * 15), step: 5, zero: 0 },
+      { k: 'sleep', em: '🛏️', min: -180, max: 180, step: 15, zero: 0 },
+      { k: 'commute', em: '🚗', min: -Math.max(30, Math.ceil(Math.max(co.work, co.off) / 10) * 10), max: 120, step: 5, zero: 0 }
+    ];
+    if (w.enabled) {
+      var ageNow = Calc.countdown(Calc.parseISO(s.birthDate), now).y;
+      var lo = Math.max(w.startAge + 1, ageNow + 1), hi = Math.max(lo, Math.min(100, Math.max(w.retireAge + 10, 70)));
+      spec.push({ k: 'retire', em: DEFAULTS.workStyle.emoji, min: lo, max: hi, step: 1, zero: Math.min(hi, Math.max(lo, w.retireAge)) });
+    }
+    return spec;
+  }
+  function wiValue(sp) { return sp.k === 'retire' ? (wi.retire == null ? sp.zero : wi.retire) : wi[sp.k]; }
+  function wiNeg(sp, v) { return sp.k === 'phone' ? false : sp.k === 'retire' ? wi.retire != null && v > data.work.retireAge : v > 0; }
+  function wiLabel(sp, v) {
+    if (sp.k === 'retire') {
+      if (wi.retire == null) return t('wi.retireAt', { n: data.work.retireAge, u: I18n.unit(data.work.retireAge, 'year') }) + ' · ' + t('wi.asNow');
+      var d = v - data.work.retireAge, n = Math.abs(d);
+      return t('wi.retireAt', { n: v, u: I18n.unit(v, 'year') }) + ' · ' + (d ? t(d < 0 ? 'wi.earlier' : 'wi.later', { n: n, u: I18n.unit(n, 'year') }) : t('wi.asNow'));
+    }
+    if (!v) return t('wi.none');
+    return t('wi.perDay', { d: (sp.k === 'phone' || v < 0 ? '−' : '+') + I18n.dur(Math.abs(v)) });
+  }
+  function wiFill(sp, v) {
+    var span = sp.max - sp.min || 1, pz = (sp.zero - sp.min) / span * 100, pv = (v - sp.min) / span * 100;
+    return '--a:' + Math.min(pz, pv).toFixed(1) + '%;--b:' + Math.max(pz, pv).toFixed(1) + '%';
+  }
+  function wiActive() { return !!(wi.phone || wi.sleep || wi.commute || (wi.retire != null && wi.retire !== data.work.retireAge)); }
+  function wiChanges() { return { phone: wi.phone, sleep: wi.sleep, commute: wi.commute, retireAge: wi.retire }; }
+  function wiResult(s, now) {
+    var on = wiActive(), r = on ? Calc.whatIf(s, now, wiChanges()) : null;
+    var y = r ? r.years : 0, abs = Math.abs(y), neg = y < 0 && abs >= 0.005, sign = abs < 0.005 ? '' : neg ? '−' : '+';
+    var eq = r ? Calc.equivalents(r.hours, DEFAULTS.equiv) : null, chips = '';
+    if (eq && eq.languages) chips += '<span>🗣️ ' + esc(eq.languages === 1 ? t('wi.lang1') : t('wi.langs', { n: I18n.num(eq.languages), u: I18n.unit(eq.languages, 'lang') })) + '</span>';
+    if (eq && eq.books) chips += '<span>📚 ' + esc(t('wi.books', { n: I18n.num(eq.books), u: I18n.unit(eq.books, 'book') })) + '</span>';
+    var body = on
+      ? '<div class="wi-sub">' + esc(t('wi.hours', { h: I18n.num(Math.round(Math.abs(r.hours))), d: (r.perDay < 0 ? '−' : '+') + I18n.dur(Math.abs(r.perDay)) })) + '</div>' +
+        (chips ? '<div class="wi-eq">' + chips + '</div>' : '') + '<p class="note wi-assume">' + esc(t('wi.assume')) + '</p>'
+      : '<div class="wi-sub muted">' + esc(t('wi.idle')) + '</div>';
+    return '<div class="wi-in' + (neg ? ' neg' : '') + '"><div class="wi-big"><b>' + sign + I18n.num(abs, 2, 2) + '</b><span>' + esc(t('wi.free', { u: I18n.unit(abs, 'year') })) + '</span></div>' + body +
+      '<div class="row wi-actions"><button class="btn sm ghost" data-act="wi-reset"' + (on ? '' : ' disabled') + '>' + esc(t('wi.reset')) + '</button>' +
+      '<button class="btn sm primary" data-act="wi-apply"' + (on ? '' : ' disabled') + '>' + esc(t('wi.apply')) + '</button></div></div>';
+  }
+  function whatIfCard(s, now) {
+    var rows = wiSpec(s, now).map(function (sp) {
+      var v = wiValue(sp), neg = wiNeg(sp, v);
+      return '<div class="wi-row"><div class="wi-top"><span class="em" aria-hidden="true">' + sp.em + '</span><span class="grow"><b>' + esc(t('wi.' + sp.k)) + '</b>' +
+        (sp.k === 'commute' ? '<small>' + esc(t('wi.commuteHint')) + '</small>' : '') + '</span>' +
+        '<output id="wiOut-' + sp.k + '"' + (neg ? ' class="neg"' : '') + '>' + esc(wiLabel(sp, v)) + '</output></div>' +
+        '<input class="range mid' + (neg ? ' neg' : '') + '" type="range" min="' + sp.min + '" max="' + sp.max + '" step="' + sp.step + '" value="' + v + '" data-wi="' + sp.k + '" data-fk="wi:' + sp.k + '"' +
+        ' aria-label="' + esc(t('wi.' + sp.k)) + '" style="' + wiFill(sp, v) + '"></div>';
+    }).join('');
+    return '<section class="card whatif span-2"><div class="card-head"><span class="card-title">' + esc(t('wi.title')) + '</span></div><p class="note">' + esc(t('wi.note')) + '</p>' +
+      '<div class="wi-layout"><div class="wi-rows">' + rows + '</div><div class="wi-res" id="wiRes" aria-live="polite">' + wiResult(s, now) + '</div></div></section>';
+  }
+  function onWhatIfInput(el) {
+    var k = el.getAttribute('data-wi'), v = Number(el.value), s = calcSettings(), now = new Date();
+    var sp = wiSpec(s, now).find(function (x) { return x.k === k; }); if (!sp) return;
+    if (k === 'retire') wi.retire = v === data.work.retireAge ? null : v; else wi[k] = v;
+    var neg = wiNeg(sp, v), out = $('#wiOut-' + k);
+    if (out) { out.textContent = wiLabel(sp, v); out.classList.toggle('neg', neg); }
+    el.classList.toggle('neg', neg); el.setAttribute('style', wiFill(sp, v));
+    var res = $('#wiRes'); if (res) res.innerHTML = wiResult(s, now);
+  }
+  function applyWhatIf() {
+    if (!wiActive()) return;
+    var r = Calc.whatIf(calcSettings(), new Date(), wiChanges());
+    var before = { cats: JSON.parse(JSON.stringify(data.categories)), retire: data.work.retireAge, wi: Object.assign({}, wi) };
+    r.settings.categories.forEach(function (c) {
+      if (['phone', 'sleep', 'commute'].indexOf(c.id) < 0) return;
+      var d = data.categories.find(function (x) { return x.id === c.id; }); if (d) { d.work = c.work; d.off = c.off; }
+    });
+    if (wi.retire != null && data.work.enabled) data.work.retireAge = r.settings.work.retireAge;
+    wi = { phone: 0, sleep: 0, commute: 0, retire: null };
+    commit(); render();
+    toast(t('toast.wiApplied'), { undo: function () { data.categories = before.cats; data.work.retireAge = before.retire; wi = before.wi; commit(); render(); } });
+  }
+
+  /* Share to Stories — preview, then Web Share (phones) or download (desktop) */
+  function phoneShare() { return !!(navigator.canShare && window.matchMedia('(pointer: coarse)').matches); }
+  function canShareFile(file) {
+    try { return !!(file && phoneShare() && navigator.canShare({ files: [file] })); } catch (e) { return false; }
+  }
+  function downloadStory(r) {
+    var a = document.createElement('a'); a.href = r.url; a.download = r.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    toast(t('toast.downloaded'));
+  }
+  function openShare() {
+    var mobile = phoneShare(), cur = null, gen = 0, timer = 0;
+    var html = '<h2>' + esc(t('share.title')) + '</h2><p>' + esc(t('share.text')) + '</p>' +
+      '<div class="story-prev"><span class="story-wait">' + esc(t('share.making')) + '</span><img id="storyImg" alt="' + esc(t('share.title')) + '" hidden></div>' +
+      '<div class="field" style="margin:14px 0 0"><label for="shWm">' + esc(t('share.wm')) + '</label><input class="input" id="shWm" maxlength="40" placeholder="@username" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(data.prefs.watermark) + '"></div>' +
+      '<div class="sheet-foot"><button class="btn" data-close>' + esc(t('close')) + '</button><button class="btn primary" id="shGo" disabled>' + ic(mobile ? 'share' : 'download', 'sm') + esc(mobile ? t('share.share') : t('share.download')) + '</button></div>';
+    var sh = openSheet(html, { label: t('share.title'), onClose: function () { gen++; clearTimeout(timer); if (cur) { var u = cur.url; setTimeout(function () { URL.revokeObjectURL(u); }, 4000); } } });
+    var img = $('#storyImg', sh.layer), go = $('#shGo', sh.layer), wm = $('#shWm', sh.layer), wait = $('.story-wait', sh.layer);
+    var build = function () {
+      var my = ++gen; go.disabled = true;
+      Share.create(data, resolvedTheme(), new Date()).then(function (r) {
+        if (my !== gen) { URL.revokeObjectURL(r.url); return; }
+        if (cur) URL.revokeObjectURL(cur.url);
+        cur = r; img.src = r.url; img.hidden = false; wait.hidden = true; go.disabled = false;
+      }).catch(function () { if (my === gen) toast(t('share.fail'), { red: true }); });
+    };
+    wm.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { data.prefs.watermark = wm.value.trim().slice(0, 40); commit(); build(); }, 450);
+    });
+    go.addEventListener('click', function () {
+      if (!cur) return;
+      if (canShareFile(cur.file)) navigator.share({ files: [cur.file], title: APP.NAME }).catch(function (e) { if (!e || e.name !== 'AbortError') downloadStory(cur); });
+      else downloadStory(cur);
+    });
+    build();
+  }
+
+  /* =========================================================
      7. SETTINGS
      ========================================================= */
   function durOptions(cur, max) {
@@ -627,7 +817,9 @@ var UI = (function () {
         return '<button data-act="theme-set" data-v="' + m + '" aria-pressed="' + (data.prefs.theme === m) + '">' + esc(t(m === 'dark' ? 'theme.darkOpt' : 'theme.' + m)) + '</button>';
       }).join('') + '</div></div>' +
       '<div class="set-line"><div class="grow"><b>' + esc(t('calm.toggle')) + '</b><small>' + esc(t('calm.hint')) + '</small></div>' + switchHTML('prefs.calm', data.prefs.calm, t('calm.toggle')) + '</div>' +
-      '<div class="set-line"><div class="grow"><b>' + esc(t('set.islamic')) + '</b><small>' + esc(t('set.islamicHint')) + '</small></div>' + switchHTML('prefs.islamic', data.prefs.islamic, t('set.islamic')) + '</div></section>';
+      '<div class="set-line"><div class="grow"><b>' + esc(t('set.islamic')) + '</b><small>' + esc(t('set.islamicHint')) + '</small></div>' + switchHTML('prefs.islamic', data.prefs.islamic, t('set.islamic')) + '</div>' +
+      '<div class="field" style="margin:10px 0 0"><label for="sWm">' + esc(t('set.wm')) + '</label><input class="input" id="sWm" maxlength="40" placeholder="@username" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(data.prefs.watermark) + '" data-set="wm" data-fk="wm">' +
+      '<span class="hint">' + esc(t('set.wmHint')) + '</span></div></section>';
     var priv = '<section class="card set-sec"><h2>' + esc(t('set.data')) + '</h2><div class="banner" style="margin-bottom:12px">' + ic('shield') + '<div class="grow">' + esc(t('set.private')) + '</div></div>' +
       '<div class="row wrap"><button class="btn primary" data-act="export">' + ic('download', 'sm') + esc(t('set.export')) + '</button><button class="btn" data-act="import">' + ic('upload', 'sm') + esc(t('set.import')) + '</button></div>' +
       '<p class="note" style="margin:10px 0 14px">' + esc(t('set.lastBackup', { d: data.meta.lastExport ? I18n.date(new Date(data.meta.lastExport)) : t('set.never') })) + '</p>' +
@@ -761,6 +953,17 @@ var UI = (function () {
       case 'goal-new': openGoalForm(null); break;
       case 'goal-edit': openGoalForm(el.getAttribute('data-id')); break;
       case 'goal-later': data.meta.goalPrompt = false; commit(); render(); break;
+      case 'share': openShare(); break;
+      case 'rem-next': {
+        remShift++;
+        var card = el.closest('.rem'); if (!card) { render(); break; }
+        var rn = new Date(), rs = calcSettings();
+        card.outerHTML = reminderCard(rs, Calc.life(rs, rn), rn);
+        var fresh = $('.rem'); if (fresh) { fresh.classList.add('swap'); var nb = $('[data-act="rem-next"]', fresh); if (nb) nb.focus({ preventScroll: true }); }
+        break;
+      }
+      case 'wi-reset': wi = { phone: 0, sleep: 0, commute: 0, retire: null }; render(); break;
+      case 'wi-apply': applyWhatIf(); break;
       case 'checkin': {
         var gid = el.getAttribute('data-id'), goal = data.goals.find(function (x) { return x.id === gid; }); if (!goal) return;
         var glog = goalLog(gid), iso = Calc.toISO(new Date());
@@ -805,6 +1008,7 @@ var UI = (function () {
       if (k === 'retireAge' && data.work.retireAge <= data.work.startAge) data.work.startAge = data.work.retireAge - 1;
       commit(); render();
     } else if (set === 'age') { data.horizon.targetAge = Number(el.value); commit(); render(); }
+    else if (set === 'wm') { data.prefs.watermark = String(el.value || '').trim().slice(0, 40); el.value = data.prefs.watermark; commit(); }
     else if (set === 'checkin-min') {
       var id = el.getAttribute('data-id'), v = Math.max(1, Math.min(1440, Math.round(Number(el.value)) || 0)), lg = goalLog(id), today = Calc.toISO(new Date());
       if (!(Number(el.value) > 0)) return;
@@ -813,6 +1017,7 @@ var UI = (function () {
   }
   function onInput(e) {
     var el = e.target;
+    if (el.getAttribute && el.getAttribute('data-wi')) { onWhatIfInput(el); return; }
     if (el.getAttribute && el.getAttribute('data-set') === 'age') {
       var v = Number(el.value), out = $('#ageOut');
       if (out) out.textContent = v;
@@ -855,6 +1060,7 @@ var UI = (function () {
      11. INIT
      ========================================================= */
   function init() {
+    var am = $('meta[name="apple-mobile-web-app-title"]'); if (am) am.setAttribute('content', APP.NAME);
     Store.onError(function () { toast(t('toast.storage'), { red: true }); });
     Store.load().then(function (d) {
       data = d || Store.defaults();
@@ -880,6 +1086,11 @@ var UI = (function () {
     mqDark.addEventListener('change', function () { if (data && data.prefs.theme === 'system') applyTheme(); });
     document.addEventListener('pointermove', function (e) { if (route === 'weeks' && e.pointerType === 'mouse') weeksPointer(e); }, { passive: true });
     initCursorLight();
+    /* PWA: offline + installable — registered only on https (GitHub Pages), never on file:// */
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      var reg = function () { navigator.serviceWorker.register('sw.js').catch(function () { /* offline mode is optional */ }); };
+      if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 

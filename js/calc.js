@@ -236,7 +236,67 @@ var Calc = (function () {
     };
   }
 
+  /* =========================================================
+     "WHAT'S LEFT" counters
+     ========================================================= */
+  /* birthdays still ahead until the horizon (the horizon birthday itself counts) */
+  function birthdaysLeft(s, now) {
+    var birth = parseISO(s.birthDate);
+    if (!(now > birth)) return s.targetAge;
+    return Math.max(0, s.targetAge - countdown(birth, now).y);
+  }
+  /* L = life(s, now) when the caller already has it */
+  function leftCounters(s, now, L) {
+    L = L || life(s, now);
+    return {
+      fridays: countWeekday(now, L.target, 5),
+      birthdays: birthdaysLeft(s, now),
+      daysOff: Math.round(L.ahead.span.daysOff),       /* weekends + vacations + after retirement (long-range model) */
+      workdays: Math.round(L.ahead.span.workdays)
+    };
+  }
+  /* local calendar day number — same value all day, used for daily rotations */
+  function dayNumber(d) { return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS); }
+
+  /* =========================================================
+     "WHAT IF" simulator
+     ch = { phone: minutes cut (≥ 0), sleep: ± minutes, commute: ± minutes, retireAge: age | null }
+     Daily changes apply to both day types and never go below 0.
+     Commute changes apply to the day types you already travel on
+     (if you travel on none: workdays when you work, otherwise days off).
+     ========================================================= */
+  function clampDay(v) { return Math.max(0, Math.min(MIN_PER_DAY, Math.round(v))); }
+  function applyWhatIf(s, ch) {
+    var t = JSON.parse(JSON.stringify(s)), working = !!(t.work && t.work.enabled);
+    ch = ch || {};
+    t.categories.forEach(function (c) {
+      var d = c.id === 'phone' ? -(ch.phone || 0) : c.id === 'sleep' ? (ch.sleep || 0) : c.id === 'commute' ? (ch.commute || 0) : 0;
+      if (!d) return;
+      var onW = true, onO = true;
+      if (c.id === 'commute') {
+        var any = c.work > 0 || c.off > 0;
+        onW = any ? c.work > 0 : working;
+        onO = any ? c.off > 0 : !working;
+      }
+      if (onW) c.work = clampDay(c.work + d);
+      if (onO) c.off = clampDay(c.off + d);
+    });
+    if (ch.retireAge && working) t.work.retireAge = Math.max(t.work.startAge + 1, Math.min(100, Math.round(ch.retireAge)));
+    return t;
+  }
+  /* change in truly free time for the rest of the horizon */
+  function whatIf(s, now, ch) {
+    var t = applyWhatIf(s, ch), a = life(s, now).ahead.free, b = life(t, now).ahead.free, dMin = b.minutes - a.minutes;
+    return { settings: t, minutes: dMin, hours: dMin / 60, years: dMin / 60 / HOURS_PER_YEAR, perDay: (b.hoursPerDay - a.hoursPerDay) * 60 };
+  }
+  /* what a number of hours equals (whole units only) */
+  function equivalents(hours, eq) {
+    var h = Math.abs(hours);
+    return { hours: h, books: Math.floor(h / eq.bookHours), languages: Math.floor(h / eq.languageHours) };
+  }
+
   return {
+    birthdaysLeft: birthdaysLeft, leftCounters: leftCounters, dayNumber: dayNumber, applyWhatIf: applyWhatIf, whatIf: whatIf, equivalents: equivalents,
     DAY_MS: DAY_MS, YEAR_DAYS: YEAR_DAYS, HOURS_PER_YEAR: HOURS_PER_YEAR, MIN_PER_DAY: MIN_PER_DAY,
     isWorkday: isWorkday, shortRange: shortRange, countDays: countDays, goalDeadline: goalDeadline, goalDows: goalDows, goalPlan: goalPlan, sumLog: sumLog,
     parseISO: parseISO, isValidISO: isValidISO, toISO: toISO, startOfDay: startOfDay, addDays: addDays, addYears: addYears,
